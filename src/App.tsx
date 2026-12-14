@@ -73,7 +73,7 @@ export default function App() {
           <div className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <ArrowRightLeft className="size-4" />
           </div>
-          <span className="text-lg font-semibold tracking-tight">Image Convertor</span>
+          <span className="text-lg font-semibold tracking-tight">BrowserConvert</span>
           <span className="ml-auto hidden items-center gap-1.5 text-sm text-muted-foreground sm:flex">
             <Lock className="size-3.5" /> Files never leave your device
           </span>

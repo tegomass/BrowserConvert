@@ -1,0 +1,501 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T16:59:38+00:00",
+  "title": "Design System: BrowserConvert",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "oklch(22.9% 0.005 248.0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414244",
+          "#5f6164",
+          "#808385",
+          "#a3a5a7",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      },
+      "stamp-green": {
+        "role": "secondary",
+        "displayName": "Stamp Green",
+        "canonical": "oklch(51.1% 0.109 159.1)",
+        "tonalRamp": [
+          "#010f07",
+          "#082d1c",
+          "#144e33",
+          "#21724c",
+          "#47946d",
+          "#7bb494",
+          "#add4bd",
+          "#dff5e7"
+        ]
+      },
+      "cabinet-grey": {
+        "role": "neutral",
+        "displayName": "Cabinet Grey",
+        "canonical": "oklch(92.2% 0.007 124.5)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252524",
+          "#414240",
+          "#60625e",
+          "#81837f",
+          "#a4a5a2",
+          "#c8c9c7",
+          "#eeefed"
+        ]
+      },
+      "folder-stock": {
+        "role": "neutral",
+        "displayName": "Folder Stock",
+        "canonical": "oklch(97.4% 0.005 117.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424240",
+          "#61625f",
+          "#82837f",
+          "#a5a5a3",
+          "#c9c9c7",
+          "#eeeeed"
+        ]
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "oklch(49.0% 0.013 128.8)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#242622",
+          "#40433e",
+          "#5f635b",
+          "#80847c",
+          "#a3a6a0",
+          "#c8cac6",
+          "#eeefec"
+        ]
+      },
+      "border-grey": {
+        "role": "neutral",
+        "displayName": "Border Grey",
+        "canonical": "oklch(83.2% 0.010 125.7)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#242523",
+          "#41433f",
+          "#60625d",
+          "#81837e",
+          "#a4a6a1",
+          "#c8cac6",
+          "#eeefed"
+        ]
+      },
+      "error-red": {
+        "role": "error",
+        "displayName": "Error Red",
+        "canonical": "oklch(50.1% 0.178 28.7)",
+        "tonalRamp": [
+          "#1b0302",
+          "#460e0a",
+          "#761e17",
+          "#a92f26",
+          "#d15547",
+          "#e88678",
+          "#fcb4aa",
+          "#ffe3dc"
+        ]
+      },
+      "format-jpg": {
+        "role": "tertiary",
+        "displayName": "Brick (JPG)",
+        "canonical": "oklch(54.7% 0.177 32.4)",
+        "tonalRamp": [
+          "#1b0301",
+          "#460f06",
+          "#752011",
+          "#a8321d",
+          "#d05740",
+          "#e78774",
+          "#fbb5a6",
+          "#ffe4da"
+        ]
+      },
+      "format-png": {
+        "role": "tertiary",
+        "displayName": "Blueprint Blue (PNG)",
+        "canonical": "oklch(51.9% 0.171 260.0)",
+        "tonalRamp": [
+          "#020a1e",
+          "#0a234c",
+          "#183f7f",
+          "#275db7",
+          "#4880dd",
+          "#79a5ef",
+          "#aacbff",
+          "#ddf0ff"
+        ]
+      },
+      "format-webp": {
+        "role": "tertiary",
+        "displayName": "Ledger Green (WEBP)",
+        "canonical": "oklch(51.5% 0.109 159.9)",
+        "tonalRamp": [
+          "#010f07",
+          "#072d1c",
+          "#134e34",
+          "#1f724d",
+          "#46946e",
+          "#7bb495",
+          "#add4be",
+          "#def5e8"
+        ]
+      },
+      "format-avif": {
+        "role": "tertiary",
+        "displayName": "Violet (AVIF)",
+        "canonical": "oklch(52.7% 0.196 293.2)",
+        "tonalRamp": [
+          "#0d051f",
+          "#29184e",
+          "#472d81",
+          "#6944b9",
+          "#8968e0",
+          "#a993f1",
+          "#cbbeff",
+          "#efe8ff"
+        ]
+      },
+      "format-gif": {
+        "role": "tertiary",
+        "displayName": "Amber (GIF)",
+        "canonical": "oklch(76.3% 0.155 77.3)",
+        "tonalRamp": [
+          "#150800",
+          "#381e00",
+          "#603800",
+          "#8c5300",
+          "#b07500",
+          "#ca9c53",
+          "#e5c492",
+          "#ffecd0"
+        ]
+      },
+      "format-ico": {
+        "role": "tertiary",
+        "displayName": "Rose (ICO)",
+        "canonical": "oklch(55.7% 0.174 0.7)",
+        "tonalRamp": [
+          "#1a030a",
+          "#430e23",
+          "#711e3f",
+          "#a32f5c",
+          "#ca537d",
+          "#e284a1",
+          "#f8b3c6",
+          "#ffe2ed"
+        ]
+      },
+      "format-tiff": {
+        "role": "tertiary",
+        "displayName": "Slate (TIFF)",
+        "canonical": "oklch(50.5% 0.037 254.2)",
+        "tonalRamp": [
+          "#080b0f",
+          "#1f262e",
+          "#394350",
+          "#546374",
+          "#758497",
+          "#9aa6b5",
+          "#c1cad5",
+          "#eaeff5"
+        ]
+      },
+      "format-svg": {
+        "role": "tertiary",
+        "displayName": "Teal (SVG)",
+        "canonical": "oklch(52.6% 0.088 194.8)",
+        "tonalRamp": [
+          "#010e0e",
+          "#042b2b",
+          "#0b4c4c",
+          "#156f6f",
+          "#409191",
+          "#77b1b1",
+          "#aad2d1",
+          "#ddf4f3"
+        ]
+      },
+      "format-bmp": {
+        "role": "tertiary",
+        "displayName": "Umber (BMP)",
+        "canonical": "oklch(53.3% 0.073 73.9)",
+        "tonalRamp": [
+          "#100a03",
+          "#2f2211",
+          "#523e22",
+          "#785c35",
+          "#9a7d55",
+          "#b8a182",
+          "#d7c6b1",
+          "#f7ede0"
+        ]
+      },
+      "format-heic": {
+        "role": "tertiary",
+        "displayName": "Dusk Violet (HEIC)",
+        "canonical": "oklch(46.6% 0.099 291.7)",
+        "tonalRamp": [
+          "#0b0916",
+          "#25203a",
+          "#433b63",
+          "#62578f",
+          "#8379b3",
+          "#a59ecd",
+          "#c9c4e6",
+          "#eeecff"
+        ]
+      },
+      "format-document": {
+        "role": "tertiary",
+        "displayName": "Document Slate (PDF, DOC, DOCX, PPTX, XLSX)",
+        "canonical": "oklch(35.6% 0.008 137.8)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#242524",
+          "#414340",
+          "#5f625e",
+          "#80837f",
+          "#a3a6a2",
+          "#c8cac7",
+          "#eeefed"
+        ]
+      },
+      "dark-cabinet": {
+        "role": "neutral",
+        "displayName": "Dark Cabinet"
+      },
+      "dark-folder": {
+        "role": "neutral",
+        "displayName": "Dark Folder Stock"
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark-mode Ink"
+      },
+      "dark-stamp-green": {
+        "role": "secondary",
+        "displayName": "Dark-mode Stamp Green"
+      },
+      "dark-graphite": {
+        "role": "neutral",
+        "displayName": "Dark-mode Graphite"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The single page headline; 2rem on mobile, 2.75rem from 640px, balanced."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Lower-band section heads; the wordmark uses the same weight at 17px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "File names (600, 15px, truncated); stack header and empty-state heading at 700, 16px."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running copy; ledes at 17px from 640px, capped near 38ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons and small group labels."
+      },
+      "mono-tab": {
+        "displayName": "Mono Tab",
+        "purpose": "Format codes on index tabs."
+      },
+      "mono-data": {
+        "displayName": "Mono Data",
+        "purpose": "Sizes, dimensions, totals, deltas, In/Out markers; tabular figures. The after-size is 700 in ink."
+      },
+      "mono-stamp": {
+        "displayName": "Mono Stamp",
+        "purpose": "Rubber stamps only, uppercase, wide tracking."
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "Select menus only (inherited Radix select). Everything on the page is flat."
+      }
+    ],
+    "motion": [
+      {
+        "name": "stamp-in",
+        "value": "320ms cubic-bezier(0.16, 1, 0.3, 1) both; from opacity 0, scale(1.7) rotate(-18deg) to opacity 1, scale(1) rotate(-8deg)",
+        "purpose": "The DONE stamp lands once per converted file. Disabled under prefers-reduced-motion; rests at -8deg."
+      },
+      {
+        "name": "size-bar-width",
+        "value": "width 300ms",
+        "purpose": "The result size bar settles to its true length."
+      },
+      {
+        "name": "control-state",
+        "value": "all 150ms ease",
+        "purpose": "Button and tray hover/border state changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink fill for the one main action: Choose files, Convert N files, Download.",
+      "html": "<button class=\"ds-btn-primary\">Convert 2 files</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 24px;border:0;border-radius:8px;background:var(--primary,#1b1d1f);color:var(--primary-foreground,#fff);font-family:Figtree,ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 150ms}.ds-btn-primary:hover{background:color-mix(in oklab,var(--primary,#1b1d1f) 90%,transparent)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#e4e6e1),0 0 0 4px var(--ring,#1b1d1f)}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Outlined ink for secondary actions: per-row Convert, Retry, Paste, ZIP.",
+      "html": "<button class=\"ds-btn-outline\">Convert</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1.5px solid color-mix(in oklab,var(--foreground,#1b1d1f) 85%,transparent);border-radius:8px;background:transparent;color:var(--foreground,#1b1d1f);font-family:Figtree,ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 150ms}.ds-btn-outline:hover{background:color-mix(in oklab,var(--foreground,#1b1d1f) 6%,transparent)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#e4e6e1),0 0 0 4px var(--ring,#1b1d1f)}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Bare toolbar actions: Settings, Clear, row remove.",
+      "html": "<button class=\"ds-btn-ghost\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6h18\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/></svg>Clear</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--foreground,#1b1d1f);font-family:Figtree,ui-sans-serif,system-ui,sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 150ms}.ds-btn-ghost:hover{background:color-mix(in oklab,var(--foreground,#1b1d1f) 7%,transparent)}.ds-btn-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#e4e6e1),0 0 0 4px var(--ring,#1b1d1f)}"
+    },
+    {
+      "name": "Format Tab",
+      "kind": "chip",
+      "refersTo": "format-tab",
+      "description": "A format code on its coloured index tab, seated on a 1.5px ink edge. Colour is the code; never restyle it.",
+      "html": "<div class=\"ds-tab-edge\"><span class=\"ds-tab\" style=\"background:#c23a22\">JPG</span><span class=\"ds-tab\" style=\"background:#2563c9\">PNG</span><span class=\"ds-tab\" style=\"background:#167a51\">WEBP</span><span class=\"ds-tab\" style=\"background:#7449cf\">AVIF</span><span class=\"ds-tab\" style=\"background:#e8a317;color:#1b1d1f\">GIF</span><span class=\"ds-tab\" style=\"background:#bf3a6e\">ICO</span><span class=\"ds-tab\" style=\"background:#56667a\">TIFF</span><span class=\"ds-tab\" style=\"background:#0b7a7a\">SVG</span><span class=\"ds-tab\" style=\"background:#86663a\">BMP</span><span class=\"ds-tab ds-tab-empty\">?</span></div>",
+      "css": ".ds-tab{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:48px;padding:0 8px;border-radius:8px 8px 0 0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:700;letter-spacing:.025em;color:#fff}.ds-tab-edge{display:inline-flex;flex-wrap:wrap;align-items:flex-end;gap:6px;border-bottom:1.5px solid var(--foreground,#1b1d1f)}.ds-tab-empty{background:transparent;border:1px dashed var(--input,#9da197);color:var(--muted-foreground,#5e625a)}"
+    },
+    {
+      "name": "Format Select",
+      "kind": "custom",
+      "refersTo": "format-select",
+      "description": "The output format select drawn as the coloured tab itself; picking a format re-tabs the file.",
+      "html": "<div class=\"ds-pair\"><span class=\"ds-tab\" style=\"background:#2563c9;height:32px\">PNG</span><svg class=\"ds-arrow\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg><button class=\"ds-tab-select\" style=\"background:#c23a22\">JPG<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></button></div>",
+      "css": ".ds-tab{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:48px;padding:0 8px;border-radius:8px 8px 0 0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:700;letter-spacing:.025em;color:#fff}.ds-pair{display:inline-flex;align-items:flex-end;gap:8px;border-bottom:1.5px solid var(--foreground,#1b1d1f)}.ds-arrow{margin-bottom:8px;color:var(--muted-foreground,#5e625a)}.ds-tab-select{display:inline-flex;align-items:center;justify-content:space-between;gap:4px;width:88px;height:32px;padding:0 10px;border:0;border-radius:8px 8px 0 0;color:#fff;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:700;letter-spacing:.025em;cursor:pointer}.ds-tab-select:hover{filter:brightness(1.1)}.ds-tab-select:focus-visible{outline:none;box-shadow:0 0 0 2px var(--card,#f6f7f3),0 0 0 4px var(--ring,#1b1d1f)}"
+    },
+    {
+      "name": "Size Bars",
+      "kind": "custom",
+      "refersTo": "size-bars",
+      "description": "Original and result sizes as bars true to bytes on one shared scale (8px minimum), with a mono signed delta.",
+      "html": "<div class=\"ds-sizes\"><span class=\"ds-bar ds-bar-orig\" style=\"width:100%\"></span><span class=\"ds-bar ds-bar-result\" style=\"width:max(8px,11%)\"></span><p class=\"ds-size-line\">5.62 MB → <b>≈ 619.5 KB</b> <span>−89%</span></p><p class=\"ds-dims\">3024×2016</p></div>",
+      "css": ".ds-sizes{display:flex;flex-direction:column;gap:4px;width:240px}.ds-bar{display:block;height:6px;border-radius:2px}.ds-bar-orig{background:var(--bar-original,#7d8278)}.ds-bar-result{background:var(--foreground,#1b1d1f);transition:width 300ms}.ds-size-line{margin:2px 0 0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted-foreground,#5e625a);white-space:nowrap}.ds-size-line b,.ds-size-line span{color:var(--foreground,#1b1d1f)}.ds-dims{margin:0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--muted-foreground,#5e625a)}"
+    },
+    {
+      "name": "Stamp",
+      "kind": "custom",
+      "refersTo": "stamp",
+      "description": "Green outlined rubber stamp for on-device and done; DONE lands once.",
+      "html": "<div class=\"ds-stamp-row\"><span class=\"ds-stamp ds-stamp-bar\">Converted on your device · nothing uploaded</span><span class=\"ds-stamp ds-stamp-done\">DONE</span></div>",
+      "css": ".ds-stamp-row{display:flex;gap:32px;align-items:center}.ds-stamp{display:inline-flex;align-items:center;border:2px solid var(--stamp,#17794f);border-radius:4px;color:var(--stamp,#17794f);font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:700;text-transform:uppercase;line-height:1}.ds-stamp-bar{padding:4px 8px;font-size:11px;letter-spacing:.05em;transform:rotate(-2deg)}.ds-stamp-done{padding:1px 4px;font-size:10px;letter-spacing:.1em;background:var(--card,#f6f7f3);animation:ds-stamp-in 320ms cubic-bezier(.16,1,.3,1) both;transform:rotate(-8deg)}@keyframes ds-stamp-in{from{opacity:0;transform:scale(1.7) rotate(-18deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}@media (prefers-reduced-motion:reduce){.ds-stamp-done{animation:none}}"
+    },
+    {
+      "name": "Drop Tray",
+      "kind": "card",
+      "refersTo": "drop-tray",
+      "description": "Dashed folder-stock tray with ink Choose files and outline Paste.",
+      "html": "<div class=\"ds-tray\"><p class=\"ds-tray-title\">Drop files here</p><p class=\"ds-tray-sub\">Images, PDFs, Word, PowerPoint or Excel files</p><div class=\"ds-tray-actions\"><button class=\"ds-tray-primary\">Choose files</button><button class=\"ds-tray-outline\">Paste</button></div></div>",
+      "css": ".ds-tray{display:flex;flex-direction:column;align-items:center;text-align:center;padding:32px 24px;border:1.5px dashed var(--input,#9da197);border-radius:14px;background:var(--tray,#f6f7f3);font-family:Figtree,ui-sans-serif,system-ui,sans-serif;transition:border-color 150ms}.ds-tray:hover{border-color:color-mix(in oklab,var(--foreground,#1b1d1f) 60%,transparent)}.ds-tray-title{margin:0;font-size:20px;font-weight:700;letter-spacing:-.025em}.ds-tray-sub{margin:6px 0 0;font-size:14px;color:var(--muted-foreground,#5e625a)}.ds-tray-actions{display:flex;gap:10px;margin-top:24px}.ds-tray-primary,.ds-tray-outline{height:48px;padding:0 24px;border-radius:8px;font:600 16px Figtree,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-tray-primary{border:0;background:var(--primary,#1b1d1f);color:var(--primary-foreground,#fff)}.ds-tray-outline{border:1.5px solid color-mix(in oklab,var(--foreground,#1b1d1f) 85%,transparent);background:transparent;color:var(--foreground,#1b1d1f)}.ds-tray-primary:focus-visible,.ds-tray-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#e4e6e1),0 0 0 4px var(--ring,#1b1d1f)}"
+    },
+    {
+      "name": "File Stack Row",
+      "kind": "card",
+      "refersTo": "folder-card",
+      "description": "A ledger row in the folder-stock card: thumbnail, name and sizes, tab pair on its ink edge, action.",
+      "html": "<div class=\"ds-stack\"><div class=\"ds-row\"><div class=\"ds-thumb\"></div><div class=\"ds-name\">IMG_4021-holiday.png<span>5.62 MB → <b>≈ 619.5 KB</b> −89%</span></div><div class=\"ds-pair\"><span class=\"ds-tab\" style=\"background:#2563c9\">PNG</span><span class=\"ds-tab\" style=\"background:#c23a22\">JPG</span></div><button class=\"ds-row-btn\">Convert</button></div></div>",
+      "css": ".ds-tab{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:48px;padding:0 8px;border-radius:8px 8px 0 0;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;font-weight:700;letter-spacing:.025em;color:#fff}.ds-stack{border:1px solid var(--border,#c6c9c2);border-radius:14px;background:var(--card,#f6f7f3);font-family:Figtree,ui-sans-serif,system-ui,sans-serif}.ds-row{display:grid;grid-template-columns:56px 1fr auto auto;align-items:center;gap:16px;padding:16px 20px}.ds-thumb{width:56px;height:56px;border:1px solid var(--border,#c6c9c2);border-radius:8px;background-image:conic-gradient(var(--muted,#eceee9) 25%,transparent 0 50%,var(--muted,#eceee9) 0 75%,transparent 0);background-size:16px 16px}.ds-name{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600}.ds-name span{font:400 12px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted-foreground,#5e625a)}.ds-name b{color:var(--foreground,#1b1d1f)}.ds-pair{display:inline-flex;align-items:flex-end;gap:8px;border-bottom:1.5px solid var(--foreground,#1b1d1f)}.ds-row-btn{width:128px;height:32px;border:1.5px solid color-mix(in oklab,var(--foreground,#1b1d1f) 85%,transparent);border-radius:8px;background:transparent;font:600 14px Figtree,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-row-btn:hover{background:color-mix(in oklab,var(--foreground,#1b1d1f) 6%,transparent)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Index Tabs",
+    "overview": "The page is a filing cabinet. A cool grey ground holds one folder of card stock, the file stack, and every file inside it is a folder wearing an index tab in its format's colour. Choosing an output format re-tabs the file; converting it stamps it DONE in green ink. Everything that is not a format code or a stamp is ink on paper: near-black text, one-pixel hairlines, no tinted panels, no gradients.\n\nDensity is office-stationery tight: rows of a ledger rather than cards of a dashboard. Numbers are set in a monospace face with tabular figures and signed deltas, and file sizes are drawn as bars whose length is true to the byte count on a scale shared by the whole list. The visitor's own thumbnails are the only photographic colour on the page.\n\nThe system has a light and a dark ground that follow `prefers-color-scheme`; the dark ground swaps paper for a warm-neutral charcoal and keeps the format tab colours unchanged.",
+    "keyCharacteristics": [
+      "Grey cabinet ground, folder-stock card, ink text, 1px hairlines.",
+      "Colour is a code: nine image formats each own one tab colour; documents share one dark slate.",
+      "Index tabs seated on a 1.5px ink edge, rounded on top only.",
+      "Figtree for words, JetBrains Mono for every code, size and dimension.",
+      "Exact-length size bars on a shared scale.",
+      "A green outlined rubber stamp for \"on your device\" and \"done\", landing once."
+    ],
+    "rules": [
+      {
+        "name": "The Colour Is a Code Rule",
+        "body": "Hue appears only as a format tab or the stamp. A format colour never decorates anything else, and no new hue enters the page without a meaning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Acts Rule",
+        "body": "Primary actions, focus rings, and the \"after\" size bar are ink. If it is a button, it is ink, outlined ink, or bare.",
+        "section": "colors"
+      },
+      {
+        "name": "The Thumbnails Are the Only Photographs Rule",
+        "body": "No illustrations, stock imagery or colour fields; the visitor's files supply the only pictures.",
+        "section": "colors"
+      },
+      {
+        "name": "The Typed Label Rule",
+        "body": "Format codes, byte sizes, pixel dimensions, percentages and keyboard keys are always mono with tabular figures. Words are never mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Signed Delta Rule",
+        "body": "Size changes print with a true sign: `+557%`, `−89%` (U+2212 minus), `±0%`; reductions cap at −99%. Estimates are prefixed `≈` until the file is converted.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Lies Flat Rule",
+        "body": "Surfaces never lift at rest or on hover. A layer reads as a separate sheet through its stock colour and its edge.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** give every image format its own tab colour from the format palette, and seat tabs on a 1.5px ink rule.",
+      "**Do** make the output-format control the coloured tab itself, so changing a format visibly re-tabs the file.",
+      "**Do** keep primary actions and focus rings ink.",
+      "**Do** set sizes, dimensions, codes and deltas in JetBrains Mono with tabular figures and true minus signs.",
+      "**Do** draw sizes as bars on one shared scale so lengths compare across files.",
+      "**Do** keep stamp green for \"on your device\" and \"done\" only, and let the DONE stamp land once per file.",
+      "**Do** separate list rows with hairlines and keep surfaces flat."
+    ],
+    "donts": [
+      "**Don't** use a format colour for anything other than its format code.",
+      "**Don't** introduce a brand accent hue for buttons, links or highlights; ink does that job.",
+      "**Don't** add shadows to cards, rows or buttons at rest or on hover.",
+      "**Don't** set words in mono or codes and numbers in Figtree.",
+      "**Don't** replay the stamp animation or loop it; it lands once and stays still under reduced motion."
+    ]
+  }
+}

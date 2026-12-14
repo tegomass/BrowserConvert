@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/dropzone.tsx"
+        ],
+        "createdAt": "2026-12-14T16:50:59.228Z",
+        "reason": "Claude triage: <kbd> keycap uses neutral border-b-2 to mimic a physical key, not an accent border"
+      }
+    ]
+  }
+}

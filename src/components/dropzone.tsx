@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ClipboardPaste, ImagePlus, Upload } from "lucide-react"
+import { ClipboardPaste, ImagePlus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { DOCUMENT_FORMATS, FORMATS, INPUT_ACCEPT } from "@/lib/formats"
@@ -102,9 +102,9 @@ export function Dropzone({ onFiles, compact }: DropzoneProps) {
         else toast.error("Please drop images, PDFs or Office documents")
       }}
       className={cn(
-        "relative rounded-2xl border-2 border-dashed transition-colors",
-        dragging ? "border-primary bg-accent" : "border-border bg-card hover:border-primary/50",
-        compact ? "p-5" : "px-6 py-14 sm:py-20",
+        "relative rounded-xl border-[1.5px] border-dashed bg-tray transition-colors",
+        dragging ? "border-foreground bg-card" : "border-input hover:border-foreground/60",
+        compact ? "p-4" : "px-6 py-8 sm:py-10",
       )}
     >
       <input
@@ -121,42 +121,38 @@ export function Dropzone({ onFiles, compact }: DropzoneProps) {
       />
 
       {compact ? (
-        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="text-sm text-muted-foreground">
-            <ImagePlus className="mr-2 inline size-4 align-[-3px]" />
-            Drop more images here, or press <Kbd>Ctrl</Kbd> + <Kbd>V</Kbd> to paste
-          </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="mr-auto text-sm font-semibold">Add more files</p>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={pasteFromButton}>
               <ClipboardPaste /> Paste
             </Button>
             <Button size="sm" onClick={pick}>
-              <Upload /> Add files
+              <ImagePlus /> Choose files
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-col items-center text-center">
-          <div className="mb-5 grid size-16 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <Upload className="size-8" />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" className="h-12 px-8 text-base" onClick={pick}>
-              <ImagePlus className="size-5" /> Choose images
+          <p className="text-xl font-bold tracking-tight">Drop files here</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Images, PDFs, Word, PowerPoint or Excel files</p>
+          <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
+            <Button size="lg" className="h-12 px-6 text-base" onClick={pick}>
+              <ImagePlus className="size-5" /> Choose files
             </Button>
-            <Button size="lg" variant="outline" className="h-12 px-6 text-base" onClick={pasteFromButton}>
-              <ClipboardPaste className="size-5" /> Paste from clipboard
+            <Button size="lg" variant="outline" className="h-12 px-5 text-base" onClick={pasteFromButton}>
+              <ClipboardPaste className="size-5" /> Paste
             </Button>
           </div>
-          <p className="mt-5 text-sm text-muted-foreground">
-            or drop images here — or press <Kbd>Ctrl</Kbd> + <Kbd>V</Kbd> anywhere
+          <p className="mt-5 text-sm text-muted-foreground max-sm:hidden">
+            Took a screenshot? Press <Kbd>Ctrl</Kbd> + <Kbd>V</Kbd> anywhere on this page.
           </p>
         </div>
       )}
 
       {dragging && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-primary/5 text-lg font-medium text-primary">
-          Drop to add images
+        <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-xl bg-card/90 text-lg font-bold">
+          Drop to add
         </div>
       )}
     </div>
@@ -165,6 +161,6 @@ export function Dropzone({ onFiles, compact }: DropzoneProps) {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs font-medium text-foreground">{children}</kbd>
+    <kbd className="rounded border border-b-2 bg-card px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{children}</kbd>
   )
 }

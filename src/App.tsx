@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react"
-import { Archive, ArrowRightLeft, ClipboardPaste, Loader2, Lock, Settings2, Sparkles, Trash2, Zap } from "lucide-react"
+import { Archive, ArrowRight, Check, Loader2, Lock, Settings2, Trash2, Zap } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
 import { Toaster } from "@/components/ui/sonner"
 import { Dropzone } from "@/components/dropzone"
 import { FileRow } from "@/components/file-row"
 import { FormatSelect } from "@/components/format-select"
+import { FormatTab } from "@/components/format-tab"
 import { SettingsPanel } from "@/components/settings-panel"
 import { canEncodeAvif, FORMATS, formatBytes, type FormatId } from "@/lib/formats"
 import { currentEstimate, outputName, useConverter } from "@/lib/use-converter"
@@ -65,145 +64,211 @@ export default function App() {
   }
 
   const hasItems = c.items.length > 0
+  // Size bars share one scale so their lengths compare across the list.
+  const scale = Math.max(0, ...c.items.flatMap((i) => [i.file.size, currentEstimate(i, c.options)?.result?.blob.size ?? 0]))
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="border-b bg-card/60 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2.5 px-4">
-          <div className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <ArrowRightLeft className="size-4" />
-          </div>
-          <span className="text-lg font-semibold tracking-tight">BrowserConvert</span>
-          <span className="ml-auto hidden items-center gap-1.5 text-sm text-muted-foreground sm:flex">
-            <Lock className="size-3.5" /> Files never leave your device
+      <header className="border-b bg-bar">
+        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-5 sm:px-8">
+          <Logo />
+          <span className="text-[17px] font-extrabold tracking-tight">BrowserConvert</span>
+          <span className="ml-auto inline-flex -rotate-2 items-center gap-1.5 rounded-[4px] border-2 border-stamp px-2 py-1 font-mono text-[11px] leading-none font-bold tracking-wider text-stamp uppercase">
+            <Lock className="size-3" aria-hidden />
+            <span className="sm:hidden">On your device</span>
+            <span className="max-sm:hidden">Converted on your device · nothing uploaded</span>
           </span>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:py-14">
-        <section className="mb-8 text-center">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">Image Converter</h1>
-          <p className="mx-auto mt-3 max-w-xl text-muted-foreground sm:text-lg">
-            Convert JPG, PNG, WEBP, HEIC, ICO, TIFF, AVIF and more — or pull every image out of a PDF, Word, PowerPoint or Excel file. Free, instant, right in your browser.
-          </p>
-        </section>
-
-        {!hasItems ? (
-          <Dropzone onFiles={c.addFiles} />
-        ) : (
-          <Card className="gap-0 py-0">
-            <div className="flex flex-wrap items-center gap-3 border-b p-4">
-              <span className="text-sm font-medium">
-                {c.items.length} file{c.items.length > 1 ? "s" : ""}
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Convert all to</span>
-                <FormatSelect value={commonTarget} onChange={c.setAllOutputs} formats={outputs} placeholder="Mixed" />
-              </div>
-              <div className="ml-auto flex gap-2">
-                <Button variant={showSettings ? "secondary" : "ghost"} size="sm" onClick={() => setShowSettings((s) => !s)}>
-                  <Settings2 /> Settings
-                </Button>
-                <Button variant="ghost" size="sm" onClick={c.clear} disabled={busy}>
-                  <Trash2 /> Clear
-                </Button>
-              </div>
-            </div>
-
-            {showSettings && (
-              <div className="border-b bg-muted/40 p-5">
-                <SettingsPanel options={c.options} onChange={c.updateOptions} targets={targets} />
-              </div>
-            )}
-
-            <CardContent className="flex flex-col gap-2 p-4">
-              {c.items.map((item) => (
-                <FileRow
-                  key={item.id}
-                  item={item}
-                  outputs={outputs}
-                  onOutput={(f) => c.setOutput(item.id, f)}
-                  onConvert={() => c.convertOne(item.id)}
-                  estimate={currentEstimate(item, c.options)}
-                  onRemove={() => c.remove(item.id)}
-                />
-              ))}
-              <div className="mt-2">
-                <Dropzone onFiles={c.addFiles} compact />
-              </div>
-            </CardContent>
-
-            <div className="flex flex-col-reverse gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-end">
-              {sizes.length > 0 && (
-                <p className="text-center text-sm text-muted-foreground sm:mr-auto sm:text-left">
-                  {totalSize === undefined ? (
-                    "Estimating output size…"
-                  ) : (
-                    <>
-                      {done.length === sizes.length ? "Total" : "Estimated total"}:{" "}
-                      <span className="font-medium text-foreground">{formatBytes(totalSize)}</span>
-                    </>
-                  )}
-                </p>
-              )}
-              {done.length > 1 && (
-                <Button variant="outline" size="lg" onClick={downloadZip} disabled={zipping}>
-                  {zipping ? <Loader2 className="animate-spin" /> : <Archive />} Download all ({done.length}) as ZIP
-                </Button>
-              )}
-              <Button size="lg" className="min-w-44" onClick={c.convertAll} disabled={!pending || busy}>
-                {busy ? <Loader2 className="animate-spin" /> : <Zap />}
-                {pending ? `Convert ${pending > 1 ? `${pending} files` : ""}` : done.length ? "All converted" : "Convert"}
-              </Button>
-            </div>
-          </Card>
-        )}
-
-        <section className="mt-16 grid gap-4 sm:grid-cols-3">
-          <Feature icon={<Lock />} title="Private by design">
-            Everything runs locally in your browser. Nothing is uploaded to a server.
-          </Feature>
-          <Feature icon={<Sparkles />} title="Auto-detected format">
-            We read the file's real signature, so a mislabeled .png that's really a JPG is handled correctly.
-          </Feature>
-          <Feature icon={<ClipboardPaste />} title="Paste & go">
-            Took a screenshot? Just press Ctrl+V on this page to start converting it.
-          </Feature>
-        </section>
-
-        <section className="mt-16">
-          <h2 className="text-center text-xl font-semibold">Supported formats</h2>
-          <Separator className="my-6" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {INPUT_LIST.map((id) => {
-              const f = FORMATS[id]
-              const isOutput = outputs.includes(id)
-              return (
-                <div key={id} className="rounded-xl border bg-card p-3">
-                  <div className="font-semibold">{f.label}</div>
-                  <div className="text-xs text-muted-foreground">{f.description}</div>
-                  <div className="mt-2 text-[11px] font-medium text-primary">{isOutput ? "Input & output" : "Input only"}</div>
-                </div>
-              )
-            })}
+      <main className="mx-auto grid w-full max-w-[1240px] flex-1 content-start items-start gap-6 px-5 py-6 sm:px-8 sm:py-10 lg:grid-cols-[400px_1fr] lg:gap-12 lg:py-12">
+        <section className="flex flex-col gap-6 lg:sticky lg:top-8" aria-label="Add files">
+          <div className={hasItems ? "max-lg:hidden" : undefined}>
+            <h1 className="text-[2rem] leading-[1.05] font-extrabold tracking-[-0.025em] text-balance sm:text-[2.75rem]">
+              Convert images and pull them out of documents.
+            </h1>
+            <p className="mt-3 max-w-[38ch] text-base text-pretty text-muted-foreground sm:text-[17px]">
+              JPG, PNG, WEBP, HEIC, ICO, TIFF, AVIF and more. Pick your files, choose a format, download. Everything happens in your browser.
+            </p>
           </div>
+          <Dropzone onFiles={c.addFiles} compact={hasItems} />
+          <div className="max-lg:hidden">
+            <p className="text-sm font-semibold">Converts to</p>
+            <ul className="mt-2.5 flex flex-wrap items-end gap-x-1.5 gap-y-3 [&>li]:border-b-[1.5px] [&>li]:border-foreground">
+              {outputs.map((id) => (
+                <li key={id}>
+                  <FormatTab format={id} title={FORMATS[id].description} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="rounded-xl border bg-card" aria-label="Your files">
+          {!hasItems ? (
+            <EmptyStack />
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 sm:px-5">
+                <h2 className="text-base font-bold">
+                  {c.items.length} file{c.items.length > 1 ? "s" : ""}
+                </h2>
+                <div className="flex items-center gap-2.5 max-sm:order-last max-sm:w-full">
+                  <span className="text-sm text-muted-foreground">Convert all to</span>
+                  <FormatSelect value={commonTarget} onChange={c.setAllOutputs} formats={outputs} placeholder="Mixed" label="Convert all files to" />
+                </div>
+                <div className="ml-auto flex gap-1">
+                  <Button
+                    variant={showSettings ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setShowSettings((s) => !s)}
+                    aria-expanded={showSettings}
+                    aria-controls="settings"
+                    aria-label="Settings"
+                    className="max-sm:size-10 max-sm:px-0"
+                  >
+                    <Settings2 /> <span className="max-sm:hidden">Settings</span>
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={c.clear} disabled={busy} aria-label="Clear all files" className="max-sm:size-10 max-sm:px-0">
+                    <Trash2 /> <span className="max-sm:hidden">Clear</span>
+                  </Button>
+                </div>
+              </div>
+
+              {showSettings && (
+                <div id="settings" className="border-b bg-muted px-4 py-5 sm:px-5">
+                  <SettingsPanel options={c.options} onChange={c.updateOptions} targets={targets} />
+                </div>
+              )}
+
+              <ul>
+                {c.items.map((item) => (
+                  <FileRow
+                    key={item.id}
+                    item={item}
+                    outputs={outputs}
+                    onOutput={(f) => c.setOutput(item.id, f)}
+                    onConvert={() => c.convertOne(item.id)}
+                    estimate={currentEstimate(item, c.options)}
+                    scale={scale}
+                    onRemove={() => c.remove(item.id)}
+                  />
+                ))}
+              </ul>
+
+              <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-b-xl border-t bg-card px-4 py-3.5 sm:px-5">
+                {sizes.length > 0 && (
+                  <p className="mr-auto font-mono text-[13px] text-muted-foreground">
+                    {totalSize === undefined ? (
+                      "Estimating size…"
+                    ) : (
+                      <>
+                        {done.length === sizes.length ? "Total" : "Estimated total"}{" "}
+                        <span className="font-bold text-foreground">{formatBytes(totalSize)}</span>
+                      </>
+                    )}
+                  </p>
+                )}
+                <div className="flex w-full gap-2 sm:w-auto">
+                  {done.length > 1 && (
+                    <Button variant="outline" size="lg" className="h-11 flex-1 sm:flex-none" onClick={downloadZip} disabled={zipping}>
+                      {zipping ? <Loader2 className="animate-spin" /> : <Archive />} ZIP of {done.length}
+                    </Button>
+                  )}
+                  <Button size="lg" className="h-11 min-w-44 flex-1 text-[15px] sm:flex-none" onClick={c.convertAll} disabled={!pending || busy}>
+                    {busy ? <Loader2 className="animate-spin" /> : done.length && !pending ? <Check /> : <Zap />}
+                    {pending ? `Convert ${pending > 1 ? `${pending} files` : "1 file"}` : done.length ? "All converted" : "Convert"}
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
         </section>
       </main>
 
-      <footer className="border-t py-6 text-center text-sm text-muted-foreground">
-        Image Convertor — 100% client-side conversion.
-      </footer>
+      <section className="border-t bg-bar" aria-labelledby="formats-heading">
+        <div className="mx-auto grid max-w-[1240px] gap-x-12 gap-y-5 px-5 py-14 sm:px-8 lg:grid-cols-[400px_1fr] lg:gap-y-12">
+          <div>
+            <h2 id="formats-heading" className="text-2xl font-extrabold tracking-tight">
+              Every format it reads
+            </h2>
+            <p className="mt-2 max-w-[38ch] text-muted-foreground">
+              Documents aren't converted as a whole: their embedded images are pulled out and added to your list.
+            </p>
+          </div>
+          <ul className="grid gap-x-8 sm:grid-cols-2">
+            {INPUT_LIST.map((id) => (
+              <li key={id} className="flex items-center gap-3 border-b border-hairline py-2.5">
+                <FormatTab format={id} className="min-w-14" />
+                <span className="text-sm">{FORMATS[id].description}</span>
+                <span className="ml-auto font-mono text-[11px] whitespace-nowrap text-muted-foreground uppercase">
+                  {outputs.includes(id) ? "In · Out" : "In"}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <h2 className="mt-12 text-2xl font-extrabold tracking-tight lg:mt-0 lg:pt-6">Good to know</h2>
+          <dl className="grid gap-x-8 lg:pt-6">
+            <Fact term="Nothing is uploaded">Decoding, conversion and extraction run in this browser tab. Your files stay on your device.</Fact>
+            <Fact term="Real format, not the name">The file's signature is read, so a .png that's really a JPG still converts correctly.</Fact>
+            <Fact term="Paste a screenshot">Press Ctrl + V anywhere on the page, or use the Paste button.</Fact>
+          </dl>
+        </div>
+      </section>
+
+      <footer className="border-t py-6 text-center text-sm text-muted-foreground">BrowserConvert · conversion runs entirely in your browser</footer>
       <Toaster position="bottom-center" richColors />
     </div>
   )
 }
 
-function Feature({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-5">
-      <div className="mb-3 grid size-9 place-items-center rounded-lg bg-primary/10 text-primary [&>svg]:size-4.5">{icon}</div>
-      <h3 className="font-medium">{title}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">{children}</p>
+    <div className="grid gap-1 border-b border-hairline py-3.5 sm:grid-cols-[13rem_1fr] sm:gap-6">
+      <dt className="font-bold">{term}</dt>
+      <dd className="text-muted-foreground">{children}</dd>
     </div>
+  )
+}
+
+const STEPS = [
+  ["Add files", "Choose files, paste a screenshot, or drop them on the tray."],
+  ["Pick a format", "Each file gets a coloured tab. Tap or click it to change the format."],
+  ["Convert and download", "One at a time, or all at once as a ZIP."],
+] as const
+
+function EmptyStack() {
+  return (
+    <div className="px-5 py-8 sm:px-8 sm:py-10">
+      <h2 className="text-base font-bold">Your files will stack here</h2>
+      <ol className="mt-4">
+        {STEPS.map(([title, text], i) => (
+          <li key={title} className="flex gap-4 border-b border-hairline py-4 last:border-b-0">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-foreground font-mono text-xs font-bold">{i + 1}</span>
+            <div>
+              <p className="font-semibold">{title}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6 flex items-center gap-2" aria-hidden>
+        <FormatTab format="heic" />
+        <ArrowRight className="size-4 text-muted-foreground" />
+        <FormatTab format="jpg" />
+        <span className="ml-2 text-sm text-muted-foreground">iPhone photo to JPG, for example</span>
+      </div>
+    </div>
+  )
+}
+
+/** An index tab on a folder edge. */
+function Logo() {
+  return (
+    <svg viewBox="0 0 28 24" className="h-6 w-7" aria-hidden>
+      <path d="M2 6.5a2 2 0 0 1 2-2h7l2.5 3H24a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="currentColor" />
+      <rect x="15" y="1.5" width="9" height="5" rx="1.5" fill="var(--stamp)" />
+    </svg>
   )
 }

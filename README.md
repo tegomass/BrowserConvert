@@ -18,7 +18,7 @@ Convert images and work with PDFs entirely in your browser. Nothing is uploaded:
 
 ## Quick start
 
-Requires [Node.js](https://nodejs.org/) 22 or later.
+Requires [Node.js](https://nodejs.org/) 26 or later (see `.nvmrc`).
 
 ```sh
 git clone https://github.com/tegomass/BrowserConvert.git

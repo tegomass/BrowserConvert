@@ -30,13 +30,17 @@ jobs:
         # others keep the defaults from .env.
         env:
           BRAND_NAME: ${{ vars.VITE_APP_NAME }}
+          BRAND_TITLE: ${{ vars.VITE_APP_TITLE }}
           BRAND_TAGLINE: ${{ vars.VITE_APP_TAGLINE }}
           BRAND_DESCRIPTION: ${{ vars.VITE_APP_DESCRIPTION }}
+          BRAND_URL: ${{ vars.VITE_APP_URL }}
           BRAND_SOURCE_URL: ${{ vars.VITE_APP_SOURCE_URL }}
         run: |
           if [ -n "$BRAND_NAME" ]; then export VITE_APP_NAME="$BRAND_NAME"; fi
+          if [ -n "$BRAND_TITLE" ]; then export VITE_APP_TITLE="$BRAND_TITLE"; fi
           if [ -n "$BRAND_TAGLINE" ]; then export VITE_APP_TAGLINE="$BRAND_TAGLINE"; fi
           if [ -n "$BRAND_DESCRIPTION" ]; then export VITE_APP_DESCRIPTION="$BRAND_DESCRIPTION"; fi
+          if [ -n "$BRAND_URL" ]; then export VITE_APP_URL="$BRAND_URL"; fi
           if [ -n "$BRAND_SOURCE_URL" ]; then export VITE_APP_SOURCE_URL="$BRAND_SOURCE_URL"; fi
           npm run build
       - uses: actions/upload-pages-artifact@v5

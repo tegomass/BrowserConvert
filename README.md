@@ -1,8 +1,26 @@
+<div align="center">
+
 # BrowserConvert
 
-Convert images and work with PDFs entirely in your browser. Nothing is uploaded: every file is processed on your own device.
+**Convert images and work with PDFs entirely in your browser.**<br>
+Nothing is uploaded: every file is processed on your own device.
 
-**Live demo:** https://tegomass.github.io/BrowserConvert/
+[![Live demo](https://img.shields.io/badge/live_demo-open_the_app-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white)](https://tegomass.github.io/BrowserConvert/)
+
+[![Deploy](https://github.com/tegomass/BrowserConvert/actions/workflows/deploy.yml/badge.svg)](https://github.com/tegomass/BrowserConvert/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/github/license/tegomass/BrowserConvert)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/tegomass/BrowserConvert?style=flat)](https://github.com/tegomass/BrowserConvert/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/tegomass/BrowserConvert)](https://github.com/tegomass/BrowserConvert/commits/master)
+![Privacy: no uploads](https://img.shields.io/badge/privacy-no_uploads-blueviolet)
+<br>
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
+
+[![BrowserConvert demo: three images converted to WEBP and downloaded as a ZIP](docs/demo.gif)](https://tegomass.github.io/BrowserConvert/)
+
+</div>
 
 ## Features
 
@@ -15,6 +33,20 @@ Convert images and work with PDFs entirely in your browser. Nothing is uploaded:
 **PDF**
 - Merge, split and reorder pages.
 - Compress, stamp, edit metadata and fill forms.
+
+## How it compares
+
+| | BrowserConvert | iLovePDF | CloudConvert | Squoosh |
+| --- | :---: | :---: | :---: | :---: |
+| Files stay on your device | ✅ | ❌ uploaded | ❌ uploaded | ✅ |
+| Free, no daily or file-size quota | ✅ | ❌ | ❌ | ✅ |
+| No account, no ads | ✅ | ❌ | ❌ | ✅ |
+| Image conversion | ✅ | ✅ | ✅ | ✅ |
+| Many files at once, ZIP download | ✅ | ✅ | ✅ | ❌ |
+| PDF merge, split, compress | ✅ | ✅ | ✅ | ❌ |
+| Open source, self-hostable | ✅ | ❌ | ❌ | ✅ |
+
+The only limit is your device's memory. For video, audio or CAD formats, CloudConvert covers far more; to fine-tune the compression of a single image, Squoosh gives more control.
 
 ## Quick start
 
@@ -47,8 +79,10 @@ The app name and texts come from environment variables, so you can publish your 
 | Variable | Used for | Default |
 | --- | --- | --- |
 | `VITE_APP_NAME` | Header, browser tab title, footer | `BrowserConvert` |
+| `VITE_APP_TITLE` | Browser tab title and link-preview title (empty uses the name) | A keyword-rich title |
 | `VITE_APP_TAGLINE` | Footer text after the name (empty hides it) | `conversion runs entirely in your browser` |
 | `VITE_APP_DESCRIPTION` | `<meta name="description">` for search engines and link previews | A short description of the app |
+| `VITE_APP_URL` | Public address of the site, for the link-preview image and canonical URL (empty skips them) | The GitHub Pages demo |
 | `VITE_APP_SOURCE_URL` | "Source" link in the footer (empty hides it) | This repository |
 
 The values are written into the build, so changing one means rebuilding. They are also visible to anyone who opens the site: never put secrets in them.

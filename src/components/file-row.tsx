@@ -99,7 +99,7 @@ export function FileRow({ item, outputs, onOutput, onConvert, onRemove, estimate
           )}
         </div>
         {item.status === "done" && (
-          <span className="stamp-in absolute -right-2.5 -bottom-1.5 rounded-sm border-2 border-stamp bg-card px-1 font-mono text-[10px] leading-tight font-bold tracking-widest text-stamp">
+          <span className="stamp-in absolute -right-2.5 -bottom-1.5 rounded-[4px] border-2 border-stamp bg-card px-1 font-mono text-[10px] leading-tight font-bold tracking-widest text-stamp">
             DONE
           </span>
         )}

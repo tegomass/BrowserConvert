@@ -1,4 +1,4 @@
-import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs"
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs"
 import { ImageCollector, MAX_IMAGES, type Extraction } from "./extract-utils"
 
 // Smaller images are usually bullets, rules or other decorations rather than pictures.
@@ -19,7 +19,7 @@ interface PdfImageData {
 const ImageKind = { GRAYSCALE_1BPP: 1, RGB_24BPP: 2, RGBA_32BPP: 3 }
 
 // The legacy build polyfills recent JS features (e.g. Map.getOrInsertComputed) for older browsers.
-async function loadPdfjs() {
+export async function loadPdfjs() {
   const [pdfjs, worker] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
@@ -145,5 +145,60 @@ export async function extractPdfImages(file: File): Promise<Extraction> {
     return { files, source: "pages", pageCount: doc.numPages, truncated: doc.numPages > MAX_IMAGES, skipped: 0 }
   } finally {
     await task.destroy()
+  }
+}
+
+export interface OpenedPdf {
+  doc: PDFDocumentProxy
+  close: () => Promise<void>
+}
+
+export async function openPdf(file: Blob): Promise<OpenedPdf> {
+  const pdfjs = await loadPdfjs()
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+  try {
+    const doc = await task.promise
+    return { doc, close: () => task.destroy() }
+  } catch (e) {
+    await task.destroy()
+    if (e instanceof Error && e.name === "PasswordException") throw new Error("This PDF is password-protected")
+    throw new Error("This file isn't a readable PDF")
+  }
+}
+
+/** Renders a page on a white background. Give either a scale (1 = 72 DPI) or the longest side in pixels. */
+export async function renderPage(doc: PDFDocumentProxy, pageNumber: number, size: { scale: number } | { maxSide: number }): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(pageNumber)
+  try {
+    const base = page.getViewport({ scale: 1 })
+    const scale = "scale" in size ? size.scale : size.maxSide / Math.max(base.width, base.height)
+    const viewport = page.getViewport({ scale })
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.max(1, Math.ceil(viewport.width))
+    canvas.height = Math.max(1, Math.ceil(viewport.height))
+    await page.render({ canvas, viewport, background: "#ffffff" }).promise
+    return canvas
+  } finally {
+    page.cleanup()
+  }
+}
+
+/** Renders the given pages (1-based) to PNG files at the given DPI. */
+export async function renderPdfPages(file: File, pages: number[] | "all", dpi: number, onProgress?: (done: number, total: number) => void): Promise<File[]> {
+  const { doc, close } = await openPdf(file)
+  const base = file.name.replace(/\.pdf$/i, "") || "document"
+  try {
+    const list = pages === "all" ? Array.from({ length: doc.numPages }, (_, i) => i + 1) : pages
+    const files: File[] = []
+    for (const [i, p] of list.entries()) {
+      onProgress?.(i, list.length)
+      const canvas = await renderPage(doc, p, { scale: dpi / 72 })
+      files.push(await toPngFile(canvas, `${base}-page${p}.png`))
+      canvas.width = canvas.height = 0
+    }
+    onProgress?.(list.length, list.length)
+    return files
+  } finally {
+    await close()
   }
 }

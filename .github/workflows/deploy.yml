@@ -1,0 +1,54 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        # Optional branding overrides, set as repository variables (Settings > Secrets and
+        # variables > Actions > Variables). Only the ones that are set are passed on, so the
+        # others keep the defaults from .env.
+        env:
+          BRAND_NAME: ${{ vars.VITE_APP_NAME }}
+          BRAND_TAGLINE: ${{ vars.VITE_APP_TAGLINE }}
+          BRAND_DESCRIPTION: ${{ vars.VITE_APP_DESCRIPTION }}
+          BRAND_SOURCE_URL: ${{ vars.VITE_APP_SOURCE_URL }}
+        run: |
+          if [ -n "$BRAND_NAME" ]; then export VITE_APP_NAME="$BRAND_NAME"; fi
+          if [ -n "$BRAND_TAGLINE" ]; then export VITE_APP_TAGLINE="$BRAND_TAGLINE"; fi
+          if [ -n "$BRAND_DESCRIPTION" ]; then export VITE_APP_DESCRIPTION="$BRAND_DESCRIPTION"; fi
+          if [ -n "$BRAND_SOURCE_URL" ]; then export VITE_APP_SOURCE_URL="$BRAND_SOURCE_URL"; fi
+          npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

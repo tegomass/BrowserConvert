@@ -10,6 +10,7 @@ import { FormatTab } from "@/components/format-tab"
 import { SettingsPanel } from "@/components/settings-panel"
 import { PdfTools } from "@/components/pdf/pdf-tools"
 import { downloadBlob, zipFiles } from "@/lib/download"
+import { appConfig } from "@/config"
 import { cn } from "@/lib/utils"
 import { canEncodeAvif, FORMATS, formatBytes, type FormatId } from "@/lib/formats"
 import { currentEstimate, outputName, useConverter } from "@/lib/use-converter"
@@ -69,7 +70,7 @@ export default function App() {
       <header className="border-b bg-bar">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-5 sm:px-8">
           <Logo />
-          <span className="text-[17px] font-extrabold tracking-tight max-sm:sr-only">BrowserConvert</span>
+          <span className="text-[17px] font-extrabold tracking-tight max-sm:sr-only">{appConfig.name}</span>
           <nav aria-label="Tools" className="flex h-full items-stretch gap-1 sm:ml-3">
             {MODES.map((m) => (
               <button
@@ -248,7 +249,18 @@ export default function App() {
         </>
       )}
 
-      <footer className="border-t py-6 text-center text-sm text-muted-foreground">BrowserConvert · conversion runs entirely in your browser</footer>
+      <footer className="border-t py-6 text-center text-sm text-muted-foreground">
+        {appConfig.name}
+        {appConfig.tagline && <> · {appConfig.tagline}</>}
+        {appConfig.sourceUrl && (
+          <>
+            {" · "}
+            <a href={appConfig.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-foreground">
+              Source
+            </a>
+          </>
+        )}
+      </footer>
       <Toaster position="bottom-center" richColors />
     </div>
   )

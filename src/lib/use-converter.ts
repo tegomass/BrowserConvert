@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { convert, decode, DEFAULT_OPTIONS, type ConvertOptions, type ConvertResult } from "./convert"
 import { defaultOutputFor, detectFormat, DOCUMENT_FORMATS, FORMATS, type FormatId } from "./formats"
-import { MAX_IMAGES, type Extraction } from "./extract-utils"
+import { type Extraction } from "./extract-utils"
 // Small: JSZip itself is loaded only when a ZIP is opened.
-import { extractZip, MAX_ARCHIVE_FILES } from "./archive"
+import { extractZip } from "./archive"
+import { AddReport, plural } from "./add-report"
 import { fingerprint, looksAlike, type Fingerprint } from "./duplicates"
 
 export type ItemStatus = "loading" | "ready" | "converting" | "done" | "error"
@@ -88,48 +89,29 @@ const EXTRACTORS: Partial<Record<FormatId, () => Promise<(file: File) => Promise
   doc: () => import("./office").then((m) => m.extractDocImages),
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
-
-/** Extracts a document's embedded images as image files, reporting progress via toasts. */
-async function expandDocument(doc: File, format: FormatId): Promise<File[]> {
-  const toastId = toast.loading(`Extracting images from ${doc.name}…`)
+/** Extracts a document's embedded images as image files. */
+async function expandDocument(doc: File, format: FormatId, report: AddReport): Promise<File[]> {
+  report.extracting(doc.name)
   try {
     const extract = await EXTRACTORS[format]!()
-    const { files, source, truncated, skipped } = await extract(doc)
-    const notes = [
-      truncated && `stopped at the ${MAX_IMAGES}-image limit`,
-      skipped && `${plural(skipped, "EMF/WMF drawing")} skipped, browsers can't open them`,
-    ].filter(Boolean)
-    const suffix = notes.length ? ` (${notes.join("; ")})` : ""
-
-    if (!files.length) toast.warning(`No images found in ${doc.name}${suffix}`, { id: toastId })
-    else if (source === "pages")
-      toast.info(`No embedded images in ${doc.name}: added ${plural(files.length, "page")} as ${files.length === 1 ? "an image" : "images"} instead${suffix}`, { id: toastId })
-    else toast.success(`Extracted ${plural(files.length, "image")} from ${doc.name}${suffix}`, { id: toastId })
-    return files
+    const result = await extract(doc)
+    report.extracted(doc.name, result)
+    return result.files
   } catch (e) {
-    const locked = e instanceof Error && e.name === "PasswordException"
-    toast.error(locked ? `${doc.name} is password-protected` : `Could not read ${doc.name}`, { id: toastId })
+    report.extractFailed(doc.name, e instanceof Error && e.name === "PasswordException")
     return []
   }
 }
 
-/** Unpacks a ZIP's supported files, reporting the result via a toast. */
-async function expandArchive(archive: File): Promise<File[]> {
-  const toastId = toast.loading(`Opening ${archive.name}…`)
+/** Unpacks a ZIP's supported files. */
+async function expandArchive(archive: File, report: AddReport): Promise<File[]> {
+  report.openingZip(archive.name)
   try {
-    const { files, unsupported, truncated } = await extractZip(archive)
-    const notes = [
-      truncated && `stopped at the ${MAX_ARCHIVE_FILES}-file limit`,
-      unsupported && `${plural(unsupported, "unsupported file")} skipped`,
-    ].filter(Boolean)
-    const suffix = notes.length ? ` (${notes.join("; ")})` : ""
-    if (!files.length) toast.warning(`No images or documents found in ${archive.name}${suffix}`, { id: toastId })
-    else toast.success(`Added ${plural(files.length, "file")} from ${archive.name}${suffix}`, { id: toastId })
-    return files
+    const contents = await extractZip(archive)
+    report.zipOpened(contents)
+    return contents.files
   } catch (e) {
-    const locked = e instanceof Error && /encrypt/i.test(e.message)
-    toast.error(locked ? `${archive.name} is password-protected` : `Could not open ${archive.name}`, { id: toastId })
+    report.zipFailed(archive.name, e instanceof Error && /encrypt/i.test(e.message))
     return []
   }
 }
@@ -233,27 +215,29 @@ export function useConverter() {
 
   const addFiles = useCallback(
     async (files: File[]) => {
-      let copies = 0
-      let similar = 0
+      const report = new AddReport()
       const addBatch = async (detected: Detected[]) => {
-        const r = await addImages(detected)
-        copies += r.copies
-        similar += r.similar
+        const { copies, similar } = await addImages(detected)
+        report.duplicates(copies, similar)
       }
       const add = async (files: File[], depth: number): Promise<void> => {
         const detected = await detectAll(files)
         // Add plain images right away; documents and archives can take a while to extract.
         const isDocument = (d: Detected) => d.inputFormat !== null && DOCUMENT_FORMATS.includes(d.inputFormat)
         await addBatch(detected.filter((d) => !isDocument(d)))
-        for (const { file, inputFormat } of detected.filter(isDocument)) {
-          if (inputFormat !== "zip") await addBatch(await detectAll(await expandDocument(file, inputFormat!)))
-          else if (depth < MAX_ARCHIVE_DEPTH) await add(await expandArchive(file), depth + 1)
-          else toast.warning(`Skipped ${file.name}: archives nested this deep aren't opened`)
+        const documents = detected.filter(isDocument)
+        report.expectDocuments(documents.filter((d) => d.inputFormat !== "zip").length)
+        for (const { file, inputFormat } of documents) {
+          if (inputFormat !== "zip") await addBatch(await detectAll(await expandDocument(file, inputFormat!, report)))
+          else if (depth < MAX_ARCHIVE_DEPTH) await add(await expandArchive(file, report), depth + 1)
+          else report.zipTooDeep(file.name)
         }
       }
-      await add(files, 0)
-      const notes = [copies && `skipped ${plural(copies, "exact duplicate")}`, similar && `marked ${similar} that look like images already in the list`].filter(Boolean)
-      if (notes.length) toast.info(`Duplicates: ${notes.join("; ")}`)
+      try {
+        await add(files, 0)
+      } finally {
+        report.finish()
+      }
     },
     [addImages],
   )

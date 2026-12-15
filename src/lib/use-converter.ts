@@ -5,6 +5,7 @@ import { defaultOutputFor, detectFormat, DOCUMENT_FORMATS, FORMATS, type FormatI
 import { MAX_IMAGES, type Extraction } from "./extract-utils"
 // Small: JSZip itself is loaded only when a ZIP is opened.
 import { extractZip, MAX_ARCHIVE_FILES } from "./archive"
+import { fingerprint, looksAlike, type Fingerprint } from "./duplicates"
 
 export type ItemStatus = "loading" | "ready" | "converting" | "done" | "error"
 
@@ -28,6 +29,15 @@ export interface ImageItem {
   error?: string
   prepared?: Prepared
   result?: ConvertResult & { url: string }
+  /** Shared by images that look like the same picture; see duplicateGroups. */
+  similar?: string
+}
+
+/** Groups of items marked as looking alike, only those with two or more members left. */
+export function duplicateGroups(items: ImageItem[]) {
+  const groups = new Map<string, ImageItem[]>()
+  for (const it of items) if (it.similar) groups.set(it.similar, [...(groups.get(it.similar) ?? []), it])
+  return [...groups.values()].filter((g) => g.length > 1)
 }
 
 const THUMB_SIZE = 160
@@ -146,6 +156,9 @@ export function useConverter() {
     return canvas
   }, [])
 
+  // Fingerprints of decoded items, to spot the same picture coming from different files.
+  const prints = useRef(new Map<string, Fingerprint>())
+
   const patch = useCallback((id: string, changes: Partial<ImageItem>) => {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...changes } : it)))
   }, [])
@@ -157,8 +170,11 @@ export function useConverter() {
 
   useEffect(() => () => itemsRef.current.forEach(revoke), [])
 
+  /** Adds images to the list. Returns how many were dropped as exact copies and how many were marked as look-alikes. */
   const addImages = useCallback(
     async (detected: Detected[]) => {
+      let copies = 0
+      let similar = 0
       const fresh = detected.map(
         ({ file, inputFormat }): ImageItem => ({
           id: crypto.randomUUID(),
@@ -174,32 +190,70 @@ export function useConverter() {
       // Decode each file once up front to validate it, read its dimensions and build a thumbnail
       // (browsers can't display HEIC or TIFF directly).
       for (const item of fresh) {
+        let canvas: HTMLCanvasElement
         try {
-          const canvas = await getCanvas(item)
-          patch(item.id, { width: canvas.width, height: canvas.height, thumbUrl: await makeThumb(canvas), status: "ready" })
+          canvas = await getCanvas(item)
         } catch (e) {
           decoded.current.delete(item.id)
           patch(item.id, { status: "error", error: message(e, "Unsupported image") })
+          continue
         }
+        let print: Fingerprint | undefined
+        try {
+          print = await fingerprint(canvas)
+        } catch {
+          // Not worth failing the file over: it just isn't checked for duplicates.
+        }
+        if (print) {
+          const known = [...prints.current]
+          // A pixel-identical copy adds nothing, so it's dropped.
+          if (known.some(([, p]) => p.exact === print.exact)) {
+            copies++
+            decoded.current.delete(item.id)
+            setItems((prev) => prev.filter((it) => it.id !== item.id))
+            continue
+          }
+          prints.current.set(item.id, print)
+          const match = known.find(([, p]) => looksAlike(p, print))
+          if (match) {
+            similar++
+            const [otherId] = match
+            setItems((prev) => {
+              const group = prev.find((it) => it.id === otherId)?.similar ?? otherId
+              return prev.map((it) => (it.id === otherId || it.id === item.id ? { ...it, similar: group } : it))
+            })
+          }
+        }
+        patch(item.id, { width: canvas.width, height: canvas.height, thumbUrl: await makeThumb(canvas), status: "ready" })
       }
+      return { copies, similar }
     },
     [getCanvas, patch],
   )
 
   const addFiles = useCallback(
     async (files: File[]) => {
+      let copies = 0
+      let similar = 0
+      const addBatch = async (detected: Detected[]) => {
+        const r = await addImages(detected)
+        copies += r.copies
+        similar += r.similar
+      }
       const add = async (files: File[], depth: number): Promise<void> => {
         const detected = await detectAll(files)
         // Add plain images right away; documents and archives can take a while to extract.
         const isDocument = (d: Detected) => d.inputFormat !== null && DOCUMENT_FORMATS.includes(d.inputFormat)
-        await addImages(detected.filter((d) => !isDocument(d)))
+        await addBatch(detected.filter((d) => !isDocument(d)))
         for (const { file, inputFormat } of detected.filter(isDocument)) {
-          if (inputFormat !== "zip") await addImages(await detectAll(await expandDocument(file, inputFormat!)))
+          if (inputFormat !== "zip") await addBatch(await detectAll(await expandDocument(file, inputFormat!)))
           else if (depth < MAX_ARCHIVE_DEPTH) await add(await expandArchive(file), depth + 1)
           else toast.warning(`Skipped ${file.name}: archives nested this deep aren't opened`)
         }
       }
       await add(files, 0)
+      const notes = [copies && `skipped ${plural(copies, "exact duplicate")}`, similar && `marked ${similar} that look like images already in the list`].filter(Boolean)
+      if (notes.length) toast.info(`Duplicates: ${notes.join("; ")}`)
     },
     [addImages],
   )
@@ -269,6 +323,7 @@ export function useConverter() {
 
   const remove = useCallback((id: string) => {
     decoded.current.delete(id)
+    prints.current.delete(id)
     setItems((prev) => {
       const item = prev.find((it) => it.id === id)
       if (item) revoke(item)
@@ -279,7 +334,28 @@ export function useConverter() {
   const clear = useCallback(() => {
     itemsRef.current.forEach(revoke)
     decoded.current.clear()
+    prints.current.clear()
     setItems([])
+  }, [])
+
+  /** Keeps the largest image of each look-alike group and removes the rest. */
+  const removeDuplicates = useCallback(() => {
+    const drop = new Set<string>()
+    for (const group of duplicateGroups(itemsRef.current)) {
+      const area = (it: ImageItem) => (it.width ?? 0) * (it.height ?? 0)
+      const keep = group.reduce((best, it) => (area(it) > area(best) ? it : best))
+      for (const it of group) if (it !== keep) drop.add(it.id)
+    }
+    if (!drop.size) return
+    for (const id of drop) {
+      decoded.current.delete(id)
+      prints.current.delete(id)
+    }
+    setItems((prev) => {
+      prev.filter((it) => drop.has(it.id)).forEach(revoke)
+      return prev.filter((it) => !drop.has(it.id))
+    })
+    toast.success(`Removed ${plural(drop.size, "duplicate")}`)
   }, [])
 
   const convertOne = useCallback(
@@ -309,5 +385,5 @@ export function useConverter() {
     for (const id of ids) await convertOne(id)
   }, [convertOne])
 
-  return { items, options, addFiles, setOutput, setAllOutputs, updateOptions, remove, clear, convertOne, convertAll }
+  return { items, options, addFiles, setOutput, setAllOutputs, updateOptions, remove, removeDuplicates, clear, convertOne, convertAll }
 }

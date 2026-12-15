@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Archive, ArrowRight, Check, Loader2, Lock, Settings2, Trash2, Zap } from "lucide-react"
+import { Archive, ArrowRight, Check, CopyX, Loader2, Lock, Settings2, Trash2, Zap } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Toaster } from "@/components/ui/sonner"
@@ -15,7 +15,7 @@ import { downloadBlob, zipFiles } from "@/lib/download"
 import { appConfig } from "@/config"
 import { cn } from "@/lib/utils"
 import { canEncodeAvif, FORMATS, formatBytes, type FormatId } from "@/lib/formats"
-import { currentEstimate, outputName, useConverter } from "@/lib/use-converter"
+import { currentEstimate, duplicateGroups, outputName, useConverter } from "@/lib/use-converter"
 
 const BASE_OUTPUTS: FormatId[] = ["jpg", "png", "webp", "gif", "bmp", "ico", "tiff", "svg"]
 const INPUT_LIST: FormatId[] = ["jpg", "png", "webp", "avif", "gif", "bmp", "ico", "tiff", "svg", "heic", "pdf", "docx", "doc", "pptx", "xlsx", "zip"]
@@ -62,6 +62,11 @@ export default function App() {
       setZipping(false)
     }
   }
+
+  const dupGroups = useMemo(() => duplicateGroups(c.items), [c.items])
+  const duplicateIds = new Set(dupGroups.flat().map((i) => i.id))
+  // Removing duplicates keeps one image per group.
+  const extraCopies = dupGroups.reduce((n, g) => n + g.length - 1, 0)
 
   const hasItems = c.items.length > 0
   // Size bars share one scale so their lengths compare across the list.
@@ -150,6 +155,19 @@ export default function App() {
                       <FormatSelect value={commonTarget} onChange={c.setAllOutputs} formats={outputs} placeholder="Mixed" label="Convert all files to" />
                     </div>
                     <div className="ml-auto flex gap-1">
+                      {extraCopies > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={c.removeDuplicates}
+                          disabled={busy}
+                          aria-label={`Remove ${extraCopies} duplicate${extraCopies > 1 ? "s" : ""}, keeping the largest of each`}
+                          title="Keeps the largest image of each look-alike group"
+                          className="max-sm:size-10 max-sm:px-0"
+                        >
+                          <CopyX /> <span className="max-sm:hidden">Remove {extraCopies} duplicate{extraCopies > 1 ? "s" : ""}</span>
+                        </Button>
+                      )}
                       <Button
                         variant={showSettings ? "secondary" : "ghost"}
                         size="sm"
@@ -184,6 +202,7 @@ export default function App() {
                         estimate={currentEstimate(item, c.options)}
                         scale={scale}
                         onRemove={() => c.remove(item.id)}
+                        duplicate={duplicateIds.has(item.id)}
                       />
                     ))}
                   </ul>

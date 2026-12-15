@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Download, Loader2, RotateCw, TriangleAlert, X } from "lucide-react"
+import { AlertCircle, ArrowRight, Copy, Download, Loader2, RotateCw, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormatSelect } from "@/components/format-select"
 import { FormatTab } from "@/components/format-tab"
@@ -15,6 +15,8 @@ interface FileRowProps {
   estimate?: Prepared
   /** Largest byte count in the list: size bars share this scale so their lengths compare across files. */
   scale: number
+  /** Set when other images in the list look like the same picture. */
+  duplicate?: boolean
 }
 
 function sizeChange(from: number, to: number) {
@@ -82,7 +84,7 @@ function Sizes({ item, estimate, scale }: { item: ImageItem; estimate?: Prepared
   )
 }
 
-export function FileRow({ item, outputs, onOutput, onConvert, onRemove, estimate, scale }: FileRowProps) {
+export function FileRow({ item, outputs, onOutput, onConvert, onRemove, estimate, scale, duplicate }: FileRowProps) {
   const { result } = item
   const decodeFailed = item.status === "error" && !item.thumbUrl
 
@@ -106,9 +108,19 @@ export function FileRow({ item, outputs, onOutput, onConvert, onRemove, estimate
       </div>
 
       <div className="min-w-0">
-        <p className="truncate text-[15px] font-semibold" title={item.name}>
-          {item.name}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate text-[15px] font-semibold" title={item.name}>
+            {item.name}
+          </p>
+          {duplicate && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-1.5 font-mono text-[10px] leading-4 font-bold tracking-wider text-muted-foreground uppercase"
+              title="Another image in the list looks like the same picture"
+            >
+              <Copy className="size-3" aria-hidden /> Duplicate
+            </span>
+          )}
+        </div>
         {item.status === "error" ? (
           <p className="mt-1 text-sm text-destructive">{item.error}</p>
         ) : item.status === "loading" ? (

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { Archive, Download, FileText, Loader2, RefreshCw, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { usePageDrop } from "@/components/page-drop"
 import { downloadBlob, zipFiles } from "@/lib/download"
 import { formatBytes } from "@/lib/formats"
 import type { OutputFile } from "@/lib/pdf-tools"
@@ -24,41 +25,26 @@ interface FilePickerProps {
   compact?: boolean
 }
 
-/** Drop area with a file button, for PDFs by default. */
+/** Drop area with a file button, for PDFs by default. Files dropped anywhere on the page land here too. */
 export function FilePicker({ onFiles, multiple, accept = PDF_ACCEPT, filter = isPdf, title, hint, compact }: FilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
-  const depth = useRef(0)
+  const pdfs = accept === PDF_ACCEPT
 
-  const take = (list: FileList | null) => {
-    const files = [...(list ?? [])].filter(filter)
+  const take = (list: Iterable<File>) => {
+    const files = [...list].filter(filter)
     if (!files.length) {
-      toast.error(accept === PDF_ACCEPT ? "Please choose PDF files" : "None of these files are supported here")
+      toast.error(pdfs ? "Please choose PDF files" : "None of these files are supported here")
       return
     }
     onFiles(multiple ? files : files.slice(0, 1))
   }
 
+  usePageDrop(take, pdfs ? (multiple ? "Drop PDFs to add them" : "Drop a PDF to open it") : "Drop images to add them", title)
+
   return (
     <div
-      onDragEnter={(e) => {
-        e.preventDefault()
-        depth.current++
-        setDragging(true)
-      }}
-      onDragOver={(e) => e.preventDefault()}
-      onDragLeave={() => {
-        if (--depth.current === 0) setDragging(false)
-      }}
-      onDrop={(e) => {
-        e.preventDefault()
-        depth.current = 0
-        setDragging(false)
-        take(e.dataTransfer.files)
-      }}
       className={cn(
-        "relative rounded-xl border-[1.5px] border-dashed bg-tray transition-colors",
-        dragging ? "border-foreground bg-card" : "border-input hover:border-foreground/60",
+        "relative rounded-xl border-[1.5px] border-dashed border-input bg-tray transition-colors hover:border-foreground/60",
         compact ? "p-4" : "px-6 py-8 sm:py-10",
       )}
     >
@@ -69,7 +55,7 @@ export function FilePicker({ onFiles, multiple, accept = PDF_ACCEPT, filter = is
         multiple={multiple}
         className="hidden"
         onChange={(e) => {
-          take(e.target.files)
+          take(e.target.files ?? [])
           e.target.value = ""
         }}
       />
@@ -87,15 +73,30 @@ export function FilePicker({ onFiles, multiple, accept = PDF_ACCEPT, filter = is
           <Button size="lg" className="mt-6 h-12 px-6 text-base max-sm:w-full" onClick={() => inputRef.current?.click()}>
             <Upload className="size-5" /> {multiple ? "Choose files" : "Choose file"}
           </Button>
-          <p className="mt-4 text-sm text-muted-foreground max-sm:hidden">or drop {multiple ? "them" : "it"} here</p>
+          <p className="mt-4 text-sm text-muted-foreground max-sm:hidden">or drop {multiple ? "them" : "it"} anywhere on the page</p>
         </div>
       )}
     </div>
   )
 }
 
-/** The chosen file, with a button to pick another. */
+/** Restarts the current PDF tool with another file; provided by PdfTools. */
+export const ReplaceFileContext = createContext<((file: File) => void) | null>(null)
+
+/** The chosen file, with a button to pick another. Dropping a PDF anywhere on the page replaces it. */
 export function FileHeader({ file, detail, onChange }: { file: File; detail?: string; onChange: () => void }) {
+  const replace = useContext(ReplaceFileContext)
+  usePageDrop(
+    (files) => {
+      const pdf = files.find(isPdf)
+      if (pdf) replace?.(pdf)
+      else toast.error("Please drop a PDF")
+    },
+    "Drop a PDF to replace this one",
+    `${file.name} will be swapped for the file you drop.`,
+    !!replace,
+  )
+
   return (
     <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
       <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-foreground">

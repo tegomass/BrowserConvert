@@ -3,6 +3,8 @@ import { toast } from "sonner"
 import { convert, decode, DEFAULT_OPTIONS, type ConvertOptions, type ConvertResult } from "./convert"
 import { defaultOutputFor, detectFormat, DOCUMENT_FORMATS, FORMATS, type FormatId } from "./formats"
 import { MAX_IMAGES, type Extraction } from "./extract-utils"
+// Small: JSZip itself is loaded only when a ZIP is opened.
+import { extractZip, MAX_ARCHIVE_FILES } from "./archive"
 
 export type ItemStatus = "loading" | "ready" | "converting" | "done" | "error"
 
@@ -102,6 +104,29 @@ async function expandDocument(doc: File, format: FormatId): Promise<File[]> {
   }
 }
 
+/** Unpacks a ZIP's supported files, reporting the result via a toast. */
+async function expandArchive(archive: File): Promise<File[]> {
+  const toastId = toast.loading(`Opening ${archive.name}…`)
+  try {
+    const { files, unsupported, truncated } = await extractZip(archive)
+    const notes = [
+      truncated && `stopped at the ${MAX_ARCHIVE_FILES}-file limit`,
+      unsupported && `${plural(unsupported, "unsupported file")} skipped`,
+    ].filter(Boolean)
+    const suffix = notes.length ? ` (${notes.join("; ")})` : ""
+    if (!files.length) toast.warning(`No images or documents found in ${archive.name}${suffix}`, { id: toastId })
+    else toast.success(`Added ${plural(files.length, "file")} from ${archive.name}${suffix}`, { id: toastId })
+    return files
+  } catch (e) {
+    const locked = e instanceof Error && /encrypt/i.test(e.message)
+    toast.error(locked ? `${archive.name} is password-protected` : `Could not open ${archive.name}`, { id: toastId })
+    return []
+  }
+}
+
+// A ZIP inside a ZIP is opened too, but not deeper than this.
+const MAX_ARCHIVE_DEPTH = 2
+
 export function useConverter() {
   const [items, setItems] = useState<ImageItem[]>([])
   const [options, setOptions] = useState<ConvertOptions>(DEFAULT_OPTIONS)
@@ -163,13 +188,18 @@ export function useConverter() {
 
   const addFiles = useCallback(
     async (files: File[]) => {
-      const detected = await detectAll(files)
-      // Add plain images right away; documents can take a while to extract.
-      const isDocument = (d: Detected) => d.inputFormat !== null && DOCUMENT_FORMATS.includes(d.inputFormat)
-      await addImages(detected.filter((d) => !isDocument(d)))
-      for (const { file, inputFormat } of detected.filter(isDocument)) {
-        await addImages(await detectAll(await expandDocument(file, inputFormat!)))
+      const add = async (files: File[], depth: number): Promise<void> => {
+        const detected = await detectAll(files)
+        // Add plain images right away; documents and archives can take a while to extract.
+        const isDocument = (d: Detected) => d.inputFormat !== null && DOCUMENT_FORMATS.includes(d.inputFormat)
+        await addImages(detected.filter((d) => !isDocument(d)))
+        for (const { file, inputFormat } of detected.filter(isDocument)) {
+          if (inputFormat !== "zip") await addImages(await detectAll(await expandDocument(file, inputFormat!)))
+          else if (depth < MAX_ARCHIVE_DEPTH) await add(await expandArchive(file), depth + 1)
+          else toast.warning(`Skipped ${file.name}: archives nested this deep aren't opened`)
+        }
       }
+      await add(files, 0)
     },
     [addImages],
   )

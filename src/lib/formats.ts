@@ -14,6 +14,7 @@ export type FormatId =
   | "docx"
   | "pptx"
   | "xlsx"
+  | "zip"
 
 export interface FormatInfo {
   id: FormatId
@@ -45,10 +46,11 @@ export const FORMATS: Record<FormatId, FormatInfo> = {
   doc: { id: "doc", label: "DOC", mime: "application/msword", ext: "doc", description: "Extracts Word 97–2003 images", output: false },
   pptx: { id: "pptx", label: "PPTX", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ext: "pptx", description: "Extracts PowerPoint images", output: false },
   xlsx: { id: "xlsx", label: "XLSX", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: "xlsx", description: "Extracts Excel images", output: false },
+  zip: { id: "zip", label: "ZIP", mime: "application/zip", ext: "zip", description: "Converts every image inside", output: false },
 }
 
-/** Inputs that are containers: their embedded images are extracted and added to the list. */
-export const DOCUMENT_FORMATS: FormatId[] = ["pdf", "docx", "doc", "pptx", "xlsx"]
+/** Inputs that are containers: their embedded images (or, for ZIP, their files) are extracted and added to the list. */
+export const DOCUMENT_FORMATS: FormatId[] = ["pdf", "docx", "doc", "pptx", "xlsx", "zip"]
 
 export const INPUT_ACCEPT = [
   "image/*",
@@ -68,6 +70,9 @@ export const INPUT_ACCEPT = [
   ".xlsx",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".zip",
+  "application/zip",
+  "application/x-zip-compressed",
 ].join(",")
 
 const EXT_ALIASES: Record<string, FormatId> = {
@@ -106,6 +111,7 @@ const EXT_ALIASES: Record<string, FormatId> = {
   xlsm: "xlsx",
   xltx: "xlsx",
   xltm: "xlsx",
+  zip: "zip",
 }
 
 function startsWith(bytes: Uint8Array, sig: number[], offset = 0) {
@@ -142,6 +148,8 @@ export async function detectFormat(file: Blob & { name?: string }): Promise<Form
   const ext = file.name?.split(".").pop()?.toLowerCase()
   if (ext && EXT_ALIASES[ext]) return EXT_ALIASES[ext]
   if (head.startsWith("<?xml")) return "svg"
+  // Office files are ZIPs too, but they were recognised above by MIME type or extension.
+  if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]) || file.type === "application/x-zip-compressed") return "zip"
   return null
 }
 

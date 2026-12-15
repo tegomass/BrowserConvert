@@ -49,8 +49,8 @@ const POSITIONS: { value: NumberPosition; label: string }[] = [
 
 const NUMBER_FORMATS = ["{n}", "Page {n}", "Page {n} of {total}", "{n} / {total}"]
 
-export function StampPdf() {
-  const [file, setFile] = useState<File | null>(null)
+export function StampPdf({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const [useWatermark, setUseWatermark] = useState(true)
   const [watermark, setWatermark] = useState({ text: "CONFIDENTIAL", size: 60, opacity: 0.2, color: "#dc2626", diagonal: true })
   const [useNumbers, setUseNumbers] = useState(false)
@@ -156,8 +156,8 @@ const META_FIELDS: { key: keyof Metadata; label: string; hint?: string }[] = [
   { key: "producer", label: "Producer", hint: "app that wrote the PDF" },
 ]
 
-export function EditMetadata() {
-  const [file, setFile] = useState<File | null>(null)
+export function EditMetadata({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const { data: meta, setData: setMeta, error } = useLoaded(file, async (f) => (await lib()).readMetadata(f))
   const [results, setResults] = useState<OutputFile[]>([])
   const task = useTask()
@@ -200,8 +200,8 @@ export function EditMetadata() {
 
 // ---------- fill forms ----------
 
-export function FillForm() {
-  const [file, setFile] = useState<File | null>(null)
+export function FillForm({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const { data: fields, error } = useLoaded(file, async (f) => (await lib()).readForm(f))
   const [values, setValues] = useState<Record<string, FieldValue>>({})
   const [flatten, setFlatten] = useState(false)
@@ -321,8 +321,8 @@ const LEVELS: Record<Level, { label: string; hint: string; opts: CompressOptions
   light: { label: "Light", hint: "Keeps image sizes, re-encodes at 85% quality. Best quality, smaller savings.", opts: { quality: 0.85, maxSide: null } },
 }
 
-export function CompressPdf() {
-  const [file, setFile] = useState<File | null>(null)
+export function CompressPdf({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const [level, setLevel] = useState<Level>("balanced")
   const [results, setResults] = useState<OutputFile[]>([])
   const [note, setNote] = useState<string>()

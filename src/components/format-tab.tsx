@@ -24,6 +24,7 @@ export const TAB_COLORS: Record<FormatId, { bg: string; fg: string }> = {
   docx: DOCUMENT,
   pptx: DOCUMENT,
   xlsx: DOCUMENT,
+  zip: DOCUMENT,
 }
 
 export const tabStyle = (format: FormatId) => ({ backgroundColor: TAB_COLORS[format].bg, color: TAB_COLORS[format].fg })

@@ -28,6 +28,8 @@ Nothing is uploaded: every file is processed on your own device.
 - Convert between JPG, PNG, WEBP, AVIF, GIF, BMP, ICO, TIFF and SVG; read HEIC photos.
 - Shows the estimated output size before you download, with an optional maximum file size.
 - Extracts the images embedded in PDF, DOC/DOCX, PPTX and XLSX files.
+- Drop a ZIP to convert a whole batch: its images and documents are unpacked into the list.
+- Drop files anywhere on the page; in the PDF tools, dropping a PDF replaces the open one.
 - Download files one by one or all at once as a ZIP.
 
 **PDF**

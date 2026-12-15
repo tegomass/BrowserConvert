@@ -29,8 +29,8 @@ const DPI_OPTIONS = [
   { value: 300, label: "300 DPI · print" },
 ]
 
-export function PdfToImages({ onImages, onExtract }: { onImages: (files: File[]) => void; onExtract: (file: File) => void }) {
-  const [file, setFile] = useState<File | null>(null)
+export function PdfToImages({ initialFile, onImages, onExtract }: { initialFile?: File; onImages: (files: File[]) => void; onExtract: (file: File) => void }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const { count, error } = usePdfThumbs(file, false)
   const [dpi, setDpi] = useState(150)
   const [scope, setScope] = useState<"all" | "range">("all")
@@ -164,8 +164,8 @@ const SPLIT_MODES: { value: SplitMode; label: string }[] = [
   { value: "every", label: "One PDF per page" },
 ]
 
-export function SplitPdf() {
-  const [file, setFile] = useState<File | null>(null)
+export function SplitPdf({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const { count, thumbs, error } = usePdfThumbs(file)
   const [mode, setMode] = useState<SplitMode>("extract")
   const [range, setRange] = useState("")
@@ -239,8 +239,8 @@ interface OrgPage {
 
 const initialPages = (count: number): OrgPage[] => Array.from({ length: count }, (_, index) => ({ index, rotation: 0 }))
 
-export function OrganizePdf() {
-  const [file, setFile] = useState<File | null>(null)
+export function OrganizePdf({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
   const { count, thumbs, error } = usePdfThumbs(file)
   const [pages, setPages] = useState<OrgPage[]>([])
   const [dragFrom, setDragFrom] = useState<number | null>(null)

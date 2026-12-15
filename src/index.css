@@ -170,6 +170,48 @@
   }
 }
 
+/* Page-wide drop target: the overlay fades in, its dashed edge marches, the folder bobs. */
+@keyframes drop-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes drop-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+@keyframes drop-march {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+@keyframes drop-bob {
+  50% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+.drop-overlay {
+  animation: drop-fade 140ms ease-out both;
+}
+.drop-card {
+  animation: drop-rise 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.drop-ants {
+  animation: drop-march 900ms linear infinite;
+}
+.drop-bob {
+  animation: drop-bob 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drop-card,
+  .drop-ants,
+  .drop-bob {
+    animation: none;
+  }
+}
+
 .checkerboard {
   background-image: conic-gradient(var(--muted) 25%, transparent 0 50%, var(--muted) 0 75%, transparent 0);
   background-size: 16px 16px;

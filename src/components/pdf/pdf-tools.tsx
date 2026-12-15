@@ -2,6 +2,7 @@ import { useState } from "react"
 import { ChevronRight, FileImage, Images, LayoutGrid, Merge, Minimize2, Scissors, Stamp, Tags, TextCursorInput } from "lucide-react"
 import { FormatTab } from "@/components/format-tab"
 import { cn } from "@/lib/utils"
+import { ReplaceFileContext } from "./common"
 import { CompressPdf, EditMetadata, FillForm, StampPdf } from "./edit-tools"
 import { ImagesToPdf } from "./images-to-pdf"
 import { MergePdfs, OrganizePdf, PdfToImages, SplitPdf } from "./page-tools"
@@ -28,7 +29,13 @@ interface PdfToolsProps {
 /** The PDF mode: tool list on the left, the chosen tool on the right, in the same two columns as the converter. */
 export function PdfTools({ onImages }: PdfToolsProps) {
   const [tool, setTool] = useState<ToolId | null>(null)
+  // Bumped to restart the tool from scratch with a dropped file in place of the current one.
+  const [run, setRun] = useState<{ count: number; file?: File }>({ count: 0 })
   const current = TOOLS.find((t) => t.id === tool)
+  const pick = (id: ToolId) => {
+    setTool(id)
+    setRun((r) => ({ count: r.count + 1 }))
+  }
 
   return (
     <main className="mx-auto grid w-full max-w-[1240px] flex-1 content-start items-start gap-6 px-5 py-6 sm:px-8 sm:py-10 lg:grid-cols-[400px_1fr] lg:gap-12 lg:py-12">
@@ -46,7 +53,7 @@ export function PdfTools({ onImages }: PdfToolsProps) {
                 <button
                   type="button"
                   aria-current={tool === t.id ? "page" : undefined}
-                  onClick={() => setTool(t.id)}
+                  onClick={() => pick(t.id)}
                   className={cn(
                     "relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&>svg]:size-4 [&>svg]:shrink-0",
                     tool === t.id && "bg-accent before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-foreground",
@@ -76,8 +83,10 @@ export function PdfTools({ onImages }: PdfToolsProps) {
               </button>
             </div>
             <div className="p-4 sm:p-5">
-              {/* Keyed so switching tools starts from a clean state. */}
-              <ToolView key={current.id} id={current.id} onImages={onImages} />
+              {/* Keyed so switching tools, or replacing the file, starts from a clean state. */}
+              <ReplaceFileContext value={(file) => setRun((r) => ({ count: r.count + 1, file }))}>
+                <ToolView key={`${current.id}-${run.count}`} id={current.id} initialFile={run.file} onImages={onImages} />
+              </ReplaceFileContext>
             </div>
           </>
         ) : (
@@ -93,25 +102,25 @@ export function PdfTools({ onImages }: PdfToolsProps) {
   )
 }
 
-function ToolView({ id, onImages }: { id: ToolId } & PdfToolsProps) {
+function ToolView({ id, initialFile, onImages }: { id: ToolId; initialFile?: File } & PdfToolsProps) {
   switch (id) {
     case "to-images":
-      return <PdfToImages onImages={onImages} onExtract={(file) => onImages([file])} />
+      return <PdfToImages initialFile={initialFile} onImages={onImages} onExtract={(file) => onImages([file])} />
     case "from-images":
       return <ImagesToPdf />
     case "merge":
       return <MergePdfs />
     case "split":
-      return <SplitPdf />
+      return <SplitPdf initialFile={initialFile} />
     case "organize":
-      return <OrganizePdf />
+      return <OrganizePdf initialFile={initialFile} />
     case "compress":
-      return <CompressPdf />
+      return <CompressPdf initialFile={initialFile} />
     case "stamp":
-      return <StampPdf />
+      return <StampPdf initialFile={initialFile} />
     case "metadata":
-      return <EditMetadata />
+      return <EditMetadata initialFile={initialFile} />
     case "form":
-      return <FillForm />
+      return <FillForm initialFile={initialFile} />
   }
 }

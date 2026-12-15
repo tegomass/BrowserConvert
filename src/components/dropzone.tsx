@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { ClipboardPaste, ImagePlus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { usePageDrop } from "@/components/page-drop"
 import { DOCUMENT_FORMATS, FORMATS, INPUT_ACCEPT } from "@/lib/formats"
 import { cn } from "@/lib/utils"
 
@@ -26,19 +27,29 @@ function namePasted(blob: Blob, index: number) {
 const DOCUMENT_MIMES = new Set(DOCUMENT_FORMATS.map((id) => FORMATS[id].mime))
 
 // Some OS/browser combos report an empty MIME type, so fall back to the extension.
-const IMAGE_EXT = /\.(jpe?g|jfif|png|apng|webp|gif|bmp|dib|ico|cur|tiff?|avif|svg|heic|heif|pdf|docx?|docm|dotx?|dotm|pptx|pptm|potx|potm|ppsx|ppsm|xlsx|xlsm|xltx|xltm)$/i
+const IMAGE_EXT = /\.(jpe?g|jfif|png|apng|webp|gif|bmp|dib|ico|cur|tiff?|avif|svg|heic|heif|pdf|docx?|docm|dotx?|dotm|pptx|pptm|potx|potm|ppsx|ppsm|xlsx|xlsm|xltx|xltm|zip)$/i
 
-/** Keeps only images and documents we can extract images from; clipboard files from screenshots often come without a useful name. */
+const ZIP_MIMES = new Set(["application/zip", "application/x-zip-compressed"])
+
+/** Keeps only images, documents we can extract images from, and ZIPs; clipboard files from screenshots often come without a useful name. */
 function imagesFrom(files: Iterable<File>) {
   return [...files]
-    .filter((f) => f.type.startsWith("image/") || DOCUMENT_MIMES.has(f.type) || IMAGE_EXT.test(f.name))
+    .filter((f) => f.type.startsWith("image/") || DOCUMENT_MIMES.has(f.type) || ZIP_MIMES.has(f.type) || IMAGE_EXT.test(f.name))
     .map((f, i) => (!f.name || f.name === "image.png" ? namePasted(f, i) : f))
 }
 
 export function Dropzone({ onFiles, compact }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
-  const dragDepth = useRef(0)
+
+  usePageDrop(
+    (dropped) => {
+      const files = imagesFrom(dropped)
+      if (files.length) onFiles(files)
+      else toast.error("Please drop images, PDFs, Office documents or ZIP files")
+    },
+    "Drop to add files",
+    "Images, PDFs, Office documents, or a ZIP to convert a whole batch.",
+  )
 
   // Ctrl/Cmd+V anywhere on the page.
   useEffect(() => {
@@ -84,26 +95,8 @@ export function Dropzone({ onFiles, compact }: DropzoneProps) {
 
   return (
     <div
-      onDragEnter={(e) => {
-        e.preventDefault()
-        dragDepth.current++
-        setDragging(true)
-      }}
-      onDragOver={(e) => e.preventDefault()}
-      onDragLeave={() => {
-        if (--dragDepth.current === 0) setDragging(false)
-      }}
-      onDrop={(e) => {
-        e.preventDefault()
-        dragDepth.current = 0
-        setDragging(false)
-        const files = imagesFrom(e.dataTransfer.files)
-        if (files.length) onFiles(files)
-        else toast.error("Please drop images, PDFs or Office documents")
-      }}
       className={cn(
-        "relative rounded-xl border-[1.5px] border-dashed bg-tray transition-colors",
-        dragging ? "border-foreground bg-card" : "border-input hover:border-foreground/60",
+        "relative rounded-xl border-[1.5px] border-dashed border-input bg-tray transition-colors hover:border-foreground/60",
         compact ? "p-4" : "px-6 py-8 sm:py-10",
       )}
     >
@@ -134,8 +127,8 @@ export function Dropzone({ onFiles, compact }: DropzoneProps) {
         </div>
       ) : (
         <div className="flex flex-col items-center text-center">
-          <p className="text-xl font-bold tracking-tight">Drop files here</p>
-          <p className="mt-1.5 text-sm text-muted-foreground">Images, PDFs, Word, PowerPoint or Excel files</p>
+          <p className="text-xl font-bold tracking-tight">Drop files anywhere</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Images, PDFs, Word, PowerPoint or Excel files, or a ZIP of them</p>
           <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
             <Button size="lg" className="h-12 px-6 text-base" onClick={pick}>
               <ImagePlus className="size-5" /> Choose files
@@ -147,12 +140,6 @@ export function Dropzone({ onFiles, compact }: DropzoneProps) {
           <p className="mt-5 text-sm text-muted-foreground max-sm:hidden">
             Took a screenshot? Press <Kbd>Ctrl</Kbd> + <Kbd>V</Kbd> anywhere on this page.
           </p>
-        </div>
-      )}
-
-      {dragging && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-xl bg-card/90 text-lg font-bold">
-          Drop to add
         </div>
       )}
     </div>

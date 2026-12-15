@@ -9,6 +9,8 @@ import { FormatSelect } from "@/components/format-select"
 import { FormatTab } from "@/components/format-tab"
 import { SettingsPanel } from "@/components/settings-panel"
 import { PdfTools } from "@/components/pdf/pdf-tools"
+import { Logo } from "@/components/logo"
+import { PageDropOverlay } from "@/components/page-drop"
 import { downloadBlob, zipFiles } from "@/lib/download"
 import { appConfig } from "@/config"
 import { cn } from "@/lib/utils"
@@ -16,7 +18,7 @@ import { canEncodeAvif, FORMATS, formatBytes, type FormatId } from "@/lib/format
 import { currentEstimate, outputName, useConverter } from "@/lib/use-converter"
 
 const BASE_OUTPUTS: FormatId[] = ["jpg", "png", "webp", "gif", "bmp", "ico", "tiff", "svg"]
-const INPUT_LIST: FormatId[] = ["jpg", "png", "webp", "avif", "gif", "bmp", "ico", "tiff", "svg", "heic", "pdf", "docx", "doc", "pptx", "xlsx"]
+const INPUT_LIST: FormatId[] = ["jpg", "png", "webp", "avif", "gif", "bmp", "ico", "tiff", "svg", "heic", "pdf", "docx", "doc", "pptx", "xlsx", "zip"]
 
 type Mode = "images" | "pdf"
 
@@ -223,7 +225,7 @@ export default function App() {
                   Every format it reads
                 </h2>
                 <p className="mt-2 max-w-[38ch] text-muted-foreground">
-                  Documents aren't converted as a whole: their embedded images are pulled out and added to your list.
+                  Documents aren't converted as a whole: their embedded images are pulled out and added to your list. A ZIP is unpacked the same way.
                 </p>
               </div>
               <ul className="grid gap-x-8 sm:grid-cols-2">
@@ -261,6 +263,7 @@ export default function App() {
           </>
         )}
       </footer>
+      <PageDropOverlay />
       <Toaster position="bottom-center" richColors />
     </div>
   )
@@ -276,7 +279,7 @@ function Fact({ term, children }: { term: string; children: React.ReactNode }) {
 }
 
 const STEPS = [
-  ["Add files", "Choose files, paste a screenshot, or drop them on the tray."],
+  ["Add files", "Choose files, paste a screenshot, or drop them anywhere on the page. A ZIP converts a whole batch."],
   ["Pick a format", "Each file gets a coloured tab. Tap or click it to change the format."],
   ["Convert and download", "One at a time, or all at once as a ZIP."],
 ] as const
@@ -303,15 +306,5 @@ function EmptyStack() {
         <span className="ml-2 text-sm text-muted-foreground">iPhone photo to JPG, for example</span>
       </div>
     </div>
-  )
-}
-
-/** An index tab on a folder edge. */
-function Logo() {
-  return (
-    <svg viewBox="0 0 28 24" className="h-6 w-7" aria-hidden>
-      <path d="M2 6.5a2 2 0 0 1 2-2h7l2.5 3H24a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="currentColor" />
-      <rect x="15" y="1.5" width="9" height="5" rx="1.5" fill="var(--stamp)" />
-    </svg>
   )
 }

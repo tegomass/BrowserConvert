@@ -29,6 +29,7 @@ Nothing is uploaded: every file is processed on your own device.
 - Shows the estimated output size before you download, with an optional maximum file size.
 - Extracts the images embedded in PDF, DOC/DOCX, PPTX and XLSX files.
 - Drop a ZIP to convert a whole batch: its images and documents are unpacked into the list.
+- Spots duplicates across everything you add: exact copies are skipped, and the same picture at another size or quality is marked so you can remove the extras in one click, keeping the largest.
 - Drop files anywhere on the page; in the PDF tools, dropping a PDF replaces the open one.
 - Download files one by one or all at once as a ZIP.
 

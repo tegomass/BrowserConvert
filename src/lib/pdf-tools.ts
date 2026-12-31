@@ -41,7 +41,49 @@ export const baseName = (name: string) => name.replace(/\.pdf$/i, "") || "docume
 
 const pdfBlob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" })
 
+/** The references written in an object pdf-lib couldn't parse, so what it points to is kept. */
+function refsIn(o: PDFInvalidObject) {
+  const bytes = new Uint8Array(o.sizeInBytes())
+  o.copyBytesInto(bytes, 0)
+  return [...new TextDecoder("latin1").decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)].map((m) => PDFRef.of(Number(m[1]), Number(m[2])))
+}
+
+/** Everything the document uses, starting from the given objects. `onDict` can remove entries before they are followed. */
+function usedRefs(context: PDFContext, from: (PDFObject | undefined)[], onDict?: (dict: PDFDict) => void) {
+  const used = new Set<PDFRef>()
+  const queue = [...from]
+  while (queue.length) {
+    const obj = queue.pop()
+    if (obj instanceof PDFRef) {
+      if (used.has(obj)) continue
+      used.add(obj)
+      queue.push(context.lookup(obj))
+    } else if (obj instanceof PDFArray) {
+      for (const item of obj.asArray()) queue.push(item)
+    } else if (obj instanceof PDFInvalidObject) {
+      for (const ref of refsIn(obj)) queue.push(ref)
+    } else if (obj instanceof PDFDict || obj instanceof PDFStream) {
+      const dict = obj instanceof PDFStream ? obj.dict : obj
+      onDict?.(dict)
+      for (const [, value] of dict.entries()) queue.push(value)
+    }
+  }
+  return used
+}
+
+/**
+ * Drops what the document doesn't use. pdf-lib writes back every object it read or replaced, so without this
+ * the values of earlier saves, and those an edit has just replaced, would still be in the file.
+ */
+function dropUnused({ context }: PDFDocument) {
+  const { Root, Info, ID } = context.trailerInfo
+  const used = usedRefs(context, [Root, Info, ID])
+  for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
+}
+
 async function save(doc: PDFDocument) {
+  await doc.flush() // Adds new fonts and images to the document, so they count as used.
+  dropUnused(doc)
   return pdfBlob(await doc.save({ useObjectStreams: true }))
 }
 
@@ -311,9 +353,9 @@ export async function writeMetadata(file: File, meta: Metadata): Promise<Blob> {
   const now = new Date()
   doc.setModificationDate(now)
 
-  const { context } = doc
   const xmp = documentXmp(doc)
   if (xmp) {
+    const { context } = doc
     const bytes = xmp.bytes && updateXmp(xmp.bytes, { ...meta, keywords: keywords.join(", ") }, now)
     if (bytes) {
       // Stored uncompressed, so other apps can read it without opening the PDF.
@@ -326,9 +368,6 @@ export async function writeMetadata(file: File, meta: Metadata): Promise<Blob> {
       doc.catalog.delete(name("Metadata"))
     }
   }
-
-  const { Root, Info, ID } = context.trailerInfo
-  dropUnused(context, usedRefs(context, [Root, Info, ID]))
   return save(doc)
 }
 
@@ -372,46 +411,6 @@ const isXmp = (o: PDFObject | undefined): o is PDFStream =>
 const isProperties = (o: PDFObject) =>
   o instanceof PDFDict && !o.has(PDFName.of("Type")) && ["Author", "Creator", "Producer", "CreationDate", "ModDate"].some((key) => isText(o.lookup(PDFName.of(key))))
 
-/** The references written in an object pdf-lib couldn't parse, so what it points to is kept. */
-function refsIn(o: PDFInvalidObject) {
-  const bytes = new Uint8Array(o.sizeInBytes())
-  o.copyBytesInto(bytes, 0)
-  return [...new TextDecoder("latin1").decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)].map((m) => PDFRef.of(Number(m[1]), Number(m[2])))
-}
-
-/** Everything the document uses, starting from the given objects. `onDict` can remove entries before they are followed. */
-function usedRefs(context: PDFContext, from: (PDFObject | undefined)[], onDict?: (dict: PDFDict) => void) {
-  const used = new Set<PDFRef>()
-  const queue = [...from]
-  while (queue.length) {
-    const obj = queue.pop()
-    if (obj instanceof PDFRef) {
-      if (used.has(obj)) continue
-      used.add(obj)
-      queue.push(context.lookup(obj))
-    } else if (obj instanceof PDFArray) {
-      for (const item of obj.asArray()) queue.push(item)
-    } else if (obj instanceof PDFInvalidObject) {
-      for (const ref of refsIn(obj)) queue.push(ref)
-    } else if (obj instanceof PDFDict || obj instanceof PDFStream) {
-      const dict = obj instanceof PDFStream ? obj.dict : obj
-      onDict?.(dict)
-      for (const [, value] of dict.entries()) queue.push(value)
-    }
-  }
-  return used
-}
-
-/**
- * Drops the objects that aren't in use and returns them. pdf-lib writes back every object it read,
- * so without this the values of earlier saves would still be in the file.
- */
-function dropUnused(context: PDFContext, used: Set<PDFRef>) {
-  const unused = context.enumerateIndirectObjects().filter(([ref]) => !used.has(ref))
-  for (const [ref] of unused) context.delete(ref)
-  return unused.map(([, obj]) => obj)
-}
-
 /** A photo stream without the metadata of its image file, or null when there is nothing to remove. */
 function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
   const encodings = filters(stream.dict)
@@ -444,7 +443,8 @@ function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
 }
 
 /**
- * Removes the metadata from a loaded PDF, with what earlier saves left behind, and returns what was there.
+ * Removes the metadata from a loaded PDF and returns what was there. What earlier saves left behind
+ * is only counted here: saving drops it.
  */
 function stripMetadata({ context }: PDFDocument): FoundMetadata {
   const { trailerInfo } = context
@@ -487,7 +487,8 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
     found.photos++
   }
 
-  found.leftovers = dropUnused(context, used).filter((obj) => obj !== info && !xmp.has(obj) && (isXmp(obj) || isProperties(obj))).length
+  const isOldCopy = (obj: PDFObject) => obj !== info && !xmp.has(obj) && (isXmp(obj) || isProperties(obj))
+  found.leftovers = context.enumerateIndirectObjects().filter(([ref, obj]) => !used.has(ref) && isOldCopy(obj)).length
   return found
 }
 
@@ -693,6 +694,7 @@ function downscale(canvas: HTMLCanvasElement, maxSide: number | null) {
  */
 export async function compress(file: File, opts: CompressOptions, onProgress?: (done: number, total: number) => void): Promise<CompressResult> {
   const doc = await loadPdf(file)
+  dropUnused(doc) // Don't spend time on images no page shows.
   const context = doc.context
   const images = context
     .enumerateIndirectObjects()

@@ -35,7 +35,8 @@ Nothing is uploaded: every file is processed on your own device.
 
 **PDF**
 - Merge, split and reorder pages.
-- Compress, stamp, edit metadata and fill forms.
+- Compress, stamp and fill forms.
+- Edit the metadata, or delete it all: properties, XMP, app data and what earlier saves left behind.
 
 ## How it compares
 

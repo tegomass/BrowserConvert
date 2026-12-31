@@ -3,7 +3,8 @@ import { Loader2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { formatBytes } from "@/lib/formats"
-import type { CompressOptions, FieldInfo, FieldValue, Metadata, NumberPosition, StampOptions } from "@/lib/pdf-tools"
+import type { CompressOptions, FieldInfo, FieldValue, FoundMetadata, Metadata, NumberPosition, StampOptions } from "@/lib/pdf-tools"
+import { cn } from "@/lib/utils"
 import { ActionButton, Checkbox, Field, FileHeader, FilePicker, Results, Segmented, useTask, type OutputFile } from "./common"
 
 const lib = () => import("@/lib/pdf-tools")
@@ -192,6 +193,71 @@ export function EditMetadata({ initialFile }: { initialFile?: File }) {
       <div className="flex justify-end border-t pt-4">
         <ActionButton busy={task.busy} disabled={!meta} onClick={run}>
           Save PDF
+        </ActionButton>
+      </div>
+    </div>
+  )
+}
+
+// ---------- delete metadata ----------
+
+const PROPERTY_LABELS: Record<string, string> = { CreationDate: "Created", ModDate: "Modified" }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+function metadataRows(found: FoundMetadata) {
+  const rows: { label: string; value: string; code?: boolean }[] = found.properties.map((p) => ({ label: PROPERTY_LABELS[p.name] ?? p.name, value: p.value }))
+  if (found.xmp) rows.push({ label: "XMP metadata", value: plural(found.xmp, "hidden block", "hidden blocks") })
+  if (found.appData) rows.push({ label: "App data", value: `Left by editing apps in ${plural(found.appData, "place", "places")}` })
+  if (found.leftovers) rows.push({ label: "Earlier saves", value: plural(found.leftovers, "old copy of the metadata", "old copies of the metadata") })
+  if (found.id) rows.push({ label: "Document ID", value: found.id, code: true })
+  return rows
+}
+
+export function DeleteMetadata({ initialFile }: { initialFile?: File }) {
+  const [file, setFile] = useState<File | null>(initialFile ?? null)
+  const { data: found, error } = useLoaded(file, async (f) => (await lib()).findMetadata(f))
+  const [results, setResults] = useState<OutputFile[]>([])
+  const task = useTask()
+
+  useEffect(() => setResults([]), [file])
+
+  if (!file) return <FilePicker title="Choose a PDF to clean" hint="See the author, dates and hidden details it carries, then delete them all." onFiles={([f]) => setFile(f)} />
+
+  const rows = found && metadataRows(found)
+  const run = () =>
+    task.run(async () => {
+      const { deleteMetadata } = await lib()
+      setResults([{ name: `${baseName(file.name)}-clean.pdf`, blob: await deleteMetadata(file) }])
+    })
+
+  return (
+    <div className="flex flex-col gap-5">
+      <FileHeader file={file} onChange={() => setFile(null)} />
+      {error ? (
+        <p className="text-sm text-destructive">{error}</p>
+      ) : !rows ? (
+        <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
+      ) : !rows.length ? (
+        <p className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">This PDF has no metadata to delete.</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">Found in this PDF</h3>
+          <dl className="max-h-[32rem] overflow-auto rounded-xl border">
+            {rows.map((r, i) => (
+              <div key={i} className="grid gap-x-4 border-b border-hairline px-4 py-2.5 text-sm last:border-b-0 sm:grid-cols-[9rem_1fr]">
+                <dt className="break-words text-muted-foreground">{r.label}</dt>
+                <dd className={cn("min-w-0 break-words", r.code && "font-mono text-xs leading-5 break-all")}>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-sm text-muted-foreground">The pages stay the same. Comments, attachments and camera data inside photos are not removed.</p>
+        </div>
+      )}
+      <Results files={results} />
+      <div className="flex justify-end border-t pt-4">
+        <ActionButton busy={task.busy} disabled={!rows?.length} onClick={run}>
+          Delete metadata
         </ActionButton>
       </div>
     </div>

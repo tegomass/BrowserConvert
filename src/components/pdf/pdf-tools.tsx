@@ -1,13 +1,13 @@
 import { useState } from "react"
-import { ChevronRight, FileImage, Images, LayoutGrid, Merge, Minimize2, Scissors, Stamp, Tags, TextCursorInput } from "lucide-react"
+import { ChevronRight, Eraser, FileImage, Images, LayoutGrid, Merge, Minimize2, Scissors, Stamp, Tags, TextCursorInput } from "lucide-react"
 import { FormatTab } from "@/components/format-tab"
 import { cn } from "@/lib/utils"
 import { ReplaceFileContext } from "./common"
-import { CompressPdf, EditMetadata, FillForm, StampPdf } from "./edit-tools"
+import { CompressPdf, DeleteMetadata, EditMetadata, FillForm, StampPdf } from "./edit-tools"
 import { ImagesToPdf } from "./images-to-pdf"
 import { MergePdfs, OrganizePdf, PdfToImages, SplitPdf } from "./page-tools"
 
-type ToolId = "to-images" | "from-images" | "merge" | "split" | "organize" | "stamp" | "compress" | "metadata" | "form"
+type ToolId = "to-images" | "from-images" | "merge" | "split" | "organize" | "stamp" | "compress" | "metadata" | "clean" | "form"
 
 const TOOLS: { id: ToolId; title: string; description: string; icon: React.ReactNode }[] = [
   { id: "merge", title: "Merge", description: "Join several PDFs into one", icon: <Merge /> },
@@ -18,6 +18,7 @@ const TOOLS: { id: ToolId; title: string; description: string; icon: React.React
   { id: "from-images", title: "Images to PDF", description: "Combine photos or scans into a PDF", icon: <Images /> },
   { id: "stamp", title: "Watermark & page numbers", description: "Stamp text on every page", icon: <Stamp /> },
   { id: "metadata", title: "Edit properties", description: "Title, author, subject, keywords", icon: <Tags /> },
+  { id: "clean", title: "Delete metadata", description: "Author, dates and hidden details", icon: <Eraser /> },
   { id: "form", title: "Fill a form", description: "Fill in a PDF's form fields", icon: <TextCursorInput /> },
 ]
 
@@ -120,6 +121,8 @@ function ToolView({ id, initialFile, onImages }: { id: ToolId; initialFile?: Fil
       return <StampPdf initialFile={initialFile} />
     case "metadata":
       return <EditMetadata initialFile={initialFile} />
+    case "clean":
+      return <DeleteMetadata initialFile={initialFile} />
     case "form":
       return <FillForm initialFile={initialFile} />
   }

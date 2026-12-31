@@ -26,6 +26,7 @@ import {
   type PDFPage,
 } from "pdf-lib"
 import { parseRanges } from "./page-ranges"
+import { withoutPhotoMetadata } from "./photo-metadata"
 
 // Everything here uses pdf-lib, so this module is loaded only when a PDF tool is used.
 
@@ -299,6 +300,8 @@ export interface FoundMetadata {
   properties: { name: string; value: string }[]
   /** XMP blocks attached to the document, its pages or its images. */
   xmp: number
+  /** Photos with EXIF, GPS or other details in the image file itself. */
+  photos: number
   /** Places where an editing app stored its own private data. */
   appData: number
   /** Properties and XMP blocks of earlier saves, still in the file although nothing uses them. */
@@ -337,6 +340,37 @@ function refsIn(o: PDFInvalidObject) {
   return [...new TextDecoder("latin1").decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)].map((m) => PDFRef.of(Number(m[1]), Number(m[2])))
 }
 
+/** A photo stream without the metadata of its image file, or null when there is nothing to remove. */
+function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
+  const encodings = filters(stream.dict)
+  const format = encodings.at(-1)
+  if (format !== "DCTDecode" && format !== "JPXDecode") return null
+  if (encodings.length === 1) {
+    const bytes = withoutPhotoMetadata(stream.contents)
+    return bytes && PDFRawStream.of(stream.dict, bytes)
+  }
+
+  // The image file is itself compressed or encoded: unwrap it and store it directly.
+  const { context } = stream.dict
+  const parms = stream.dict.lookup(name("DecodeParms"))
+  const parmsAt = (i: number) => (parms instanceof PDFArray ? parms.lookup(i) : undefined)
+  const wrapper = context.obj({ Filter: encodings.slice(0, -1), DecodeParms: encodings.slice(0, -1).map((_, i) => parmsAt(i) ?? null) })
+  let file: Uint8Array
+  try {
+    file = decodePDFRawStream(PDFRawStream.of(wrapper, stream.contents)).decode()
+  } catch {
+    return null // Damaged data: leave the stream as it is.
+  }
+  const bytes = withoutPhotoMetadata(file)
+  if (!bytes) return null
+  const dict = stream.dict.clone(context)
+  dict.set(name("Filter"), name(format))
+  dict.delete(name("DecodeParms"))
+  const own = parmsAt(encodings.length - 1)
+  if (own instanceof PDFDict) dict.set(name("DecodeParms"), own)
+  return PDFRawStream.of(dict, bytes)
+}
+
 /**
  * Removes the metadata from a loaded PDF and returns what was there.
  * pdf-lib writes back every object it read, even unused ones, so anything the document
@@ -344,7 +378,7 @@ function refsIn(o: PDFInvalidObject) {
  */
 function stripMetadata({ context }: PDFDocument): FoundMetadata {
   const { trailerInfo } = context
-  const found: FoundMetadata = { properties: [], xmp: 0, appData: 0, leftovers: 0 }
+  const found: FoundMetadata = { properties: [], xmp: 0, photos: 0, appData: 0, leftovers: 0 }
 
   const info = context.lookup(trailerInfo.Info)
   if (info instanceof PDFDict) {
@@ -389,6 +423,14 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
     }
   }
   found.xmp = xmp.size
+
+  for (const ref of used) {
+    const stream = context.lookup(ref)
+    const cleaned = stream instanceof PDFRawStream && cleanPhoto(stream)
+    if (!cleaned) continue
+    context.assign(ref, cleaned)
+    found.photos++
+  }
 
   for (const [ref, obj] of context.enumerateIndirectObjects()) {
     if (used.has(ref)) continue

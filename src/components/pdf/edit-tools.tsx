@@ -211,6 +211,7 @@ function metadataRows(found: FoundMetadata) {
   if (found.photos) rows.push({ label: "Photo details", value: `EXIF or similar in ${plural(found.photos, "photo", "photos")}` })
   if (found.appData) rows.push({ label: "App data", value: `Left by editing apps in ${plural(found.appData, "place", "places")}` })
   if (found.leftovers) rows.push({ label: "Earlier saves", value: plural(found.leftovers, "old copy of the metadata", "old copies of the metadata") })
+  if (found.oldContent) rows.push({ label: "Old content", value: `Unused form values, text or images in ${plural(found.oldContent, "place", "places")}` })
   if (found.id) rows.push({ label: "Document ID", value: found.id, code: true })
   return rows
 }

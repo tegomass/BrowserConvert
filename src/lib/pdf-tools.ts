@@ -1,4 +1,5 @@
 import {
+  AcroTextFlags,
   decodePDFRawStream,
   degrees,
   EncryptedPDFError,
@@ -384,6 +385,8 @@ export interface FoundMetadata {
   appData: number
   /** Properties and XMP blocks of earlier saves, still in the file although nothing uses them. */
   leftovers: number
+  /** Replaced form values, old page content and the like, still in the file although nothing uses them. */
+  oldContent: number
   /** Identifier shared by all versions of the document, in hexadecimal. */
   id?: string
 }
@@ -410,6 +413,26 @@ const isXmp = (o: PDFObject | undefined): o is PDFStream =>
 
 const isProperties = (o: PDFObject) =>
   o instanceof PDFDict && !o.has(PDFName.of("Type")) && ["Author", "Creator", "Producer", "CreationDate", "ModDate"].some((key) => isText(o.lookup(PDFName.of(key))))
+
+/** Whether an unused object can hold something the user wrote or added, unlike settings or the index of a "fast web view" file. */
+function holdsContent(o: PDFObject) {
+  if (o instanceof PDFStream) return o.dict.has(name("Type")) || !(o.dict.lookup(name("S")) instanceof PDFNumber)
+  if (o instanceof PDFDict) return o.has(name("V")) || o.has(name("Contents"))
+  return isText(o) || o instanceof PDFInvalidObject
+}
+
+/** Whether a form field has a formatted copy of its text that is out of use: it only counts in fields marked as rich text. */
+function hasOldFormattedText(field: PDFDict) {
+  const copy = field.lookup(name("RV"))
+  if (!field.has(name("T")) || !(isText(copy) || copy instanceof PDFStream)) return false
+  const seen = new Set<PDFObject>()
+  for (let at: PDFObject | undefined = field; at instanceof PDFDict && !seen.has(at); at = at.lookup(name("Parent"))) {
+    seen.add(at)
+    const flags = at.lookup(name("Ff"))
+    if (flags instanceof PDFNumber) return !(flags.asNumber() & AcroTextFlags.RichText)
+  }
+  return true
+}
 
 /** A photo stream without the metadata of its image file, or null when there is nothing to remove. */
 function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
@@ -448,7 +471,15 @@ function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
  */
 function stripMetadata({ context }: PDFDocument): FoundMetadata {
   const { trailerInfo } = context
-  const found: FoundMetadata = { properties: [], xmp: 0, photos: 0, appData: 0, leftovers: 0 }
+  const found: FoundMetadata = { properties: [], xmp: 0, photos: 0, appData: 0, leftovers: 0, oldContent: 0 }
+
+  // Counted first: what is removed below becomes unused too.
+  const inUse = usedRefs(context, [trailerInfo.Root, trailerInfo.Info, trailerInfo.ID])
+  for (const [ref, obj] of context.enumerateIndirectObjects()) {
+    if (inUse.has(ref)) continue
+    if (isXmp(obj) || isProperties(obj)) found.leftovers++
+    else if (holdsContent(obj)) found.oldContent++
+  }
 
   const info = context.lookup(trailerInfo.Info)
   if (info instanceof PDFDict) {
@@ -476,6 +507,10 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
     }
     // Only text here is a date; the name could also belong to a resource.
     if (isText(dict.lookup(PDFName.of("LastModified")))) dict.delete(PDFName.of("LastModified"))
+    if (hasOldFormattedText(dict)) {
+      found.oldContent++
+      dict.delete(name("RV"))
+    }
   })
   found.xmp = xmp.size
 
@@ -486,9 +521,6 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
     context.assign(ref, cleaned)
     found.photos++
   }
-
-  const isOldCopy = (obj: PDFObject) => obj !== info && !xmp.has(obj) && (isXmp(obj) || isProperties(obj))
-  found.leftovers = context.enumerateIndirectObjects().filter(([ref, obj]) => !used.has(ref) && isOldCopy(obj)).length
   return found
 }
 
@@ -533,8 +565,10 @@ export async function fillForm(file: File, values: Record<string, FieldValue>, f
   for (const [name, value] of Object.entries(values)) {
     const f = form.getFieldMaybe(name)
     if (!f || f.isReadOnly()) continue
-    if (f instanceof PDFTextField) f.setText(String(value) || undefined)
-    else if (f instanceof PDFCheckBox) (value ? f.check() : f.uncheck())
+    if (f instanceof PDFTextField) {
+      f.setText(String(value) || undefined)
+      f.acroField.dict.delete(PDFName.of("RV")) // A formatted copy of the previous text, which setText leaves behind.
+    } else if (f instanceof PDFCheckBox) (value ? f.check() : f.uncheck())
     else if (f instanceof PDFDropdown) (value ? f.select(String(value)) : f.clear())
     else if (f instanceof PDFRadioGroup) (value ? f.select(String(value)) : f.clear())
     else if (f instanceof PDFOptionList) (Array.isArray(value) && value.length ? f.select(value) : f.clear())

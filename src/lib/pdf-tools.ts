@@ -582,7 +582,9 @@ async function imageCanvas(stream: PDFRawStream): Promise<HTMLCanvasElement | nu
   const canvas = document.createElement("canvas")
 
   if (fs.length === 1 && fs[0] === "DCTDecode") {
-    const bitmap = await createImageBitmap(new Blob([stream.contents as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }))
+    // Browsers turn a photo by its EXIF rotation, but PDF readers ignore it: drop the EXIF so the photo keeps its place on the page.
+    const jpeg = withoutPhotoMetadata(stream.contents) ?? stream.contents
+    const bitmap = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }))
     canvas.width = bitmap.width
     canvas.height = bitmap.height
     canvas.getContext("2d")!.drawImage(bitmap, 0, 0)

@@ -21,6 +21,7 @@ import {
   PDFTextField,
   rgb,
   StandardFonts,
+  type PDFContext,
   type PDFFont,
   type PDFObject,
   type PDFPage,
@@ -310,9 +311,9 @@ export async function writeMetadata(file: File, meta: Metadata): Promise<Blob> {
   const now = new Date()
   doc.setModificationDate(now)
 
+  const { context } = doc
   const xmp = documentXmp(doc)
   if (xmp) {
-    const { context } = doc
     const bytes = xmp.bytes && updateXmp(xmp.bytes, { ...meta, keywords: keywords.join(", ") }, now)
     if (bytes) {
       // Stored uncompressed, so other apps can read it without opening the PDF.
@@ -323,9 +324,11 @@ export async function writeMetadata(file: File, meta: Metadata): Promise<Blob> {
     } else {
       // A broken block can't be updated, and leaving it would keep the old values in the file.
       doc.catalog.delete(name("Metadata"))
-      context.delete(xmp.ref)
     }
   }
+
+  const { Root, Info, ID } = context.trailerInfo
+  dropUnused(context, usedRefs(context, [Root, Info, ID]))
   return save(doc)
 }
 
@@ -376,6 +379,39 @@ function refsIn(o: PDFInvalidObject) {
   return [...new TextDecoder("latin1").decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)].map((m) => PDFRef.of(Number(m[1]), Number(m[2])))
 }
 
+/** Everything the document uses, starting from the given objects. `onDict` can remove entries before they are followed. */
+function usedRefs(context: PDFContext, from: (PDFObject | undefined)[], onDict?: (dict: PDFDict) => void) {
+  const used = new Set<PDFRef>()
+  const queue = [...from]
+  while (queue.length) {
+    const obj = queue.pop()
+    if (obj instanceof PDFRef) {
+      if (used.has(obj)) continue
+      used.add(obj)
+      queue.push(context.lookup(obj))
+    } else if (obj instanceof PDFArray) {
+      for (const item of obj.asArray()) queue.push(item)
+    } else if (obj instanceof PDFInvalidObject) {
+      for (const ref of refsIn(obj)) queue.push(ref)
+    } else if (obj instanceof PDFDict || obj instanceof PDFStream) {
+      const dict = obj instanceof PDFStream ? obj.dict : obj
+      onDict?.(dict)
+      for (const [, value] of dict.entries()) queue.push(value)
+    }
+  }
+  return used
+}
+
+/**
+ * Drops the objects that aren't in use and returns them. pdf-lib writes back every object it read,
+ * so without this the values of earlier saves would still be in the file.
+ */
+function dropUnused(context: PDFContext, used: Set<PDFRef>) {
+  const unused = context.enumerateIndirectObjects().filter(([ref]) => !used.has(ref))
+  for (const [ref] of unused) context.delete(ref)
+  return unused.map(([, obj]) => obj)
+}
+
 /** A photo stream without the metadata of its image file, or null when there is nothing to remove. */
 function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
   const encodings = filters(stream.dict)
@@ -408,9 +444,7 @@ function cleanPhoto(stream: PDFRawStream): PDFRawStream | null {
 }
 
 /**
- * Removes the metadata from a loaded PDF and returns what was there.
- * pdf-lib writes back every object it read, even unused ones, so anything the document
- * no longer reaches is dropped too: otherwise the old values would still be in the file.
+ * Removes the metadata from a loaded PDF, with what earlier saves left behind, and returns what was there.
  */
 function stripMetadata({ context }: PDFDocument): FoundMetadata {
   const { trailerInfo } = context
@@ -430,34 +464,19 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
   trailerInfo.ID = undefined
 
   const xmp = new Set<PDFObject>()
-  const used = new Set<PDFRef>()
-  const queue: (PDFObject | undefined)[] = [trailerInfo.Root]
-  while (queue.length) {
-    const obj = queue.pop()
-    if (obj instanceof PDFRef) {
-      if (used.has(obj)) continue
-      used.add(obj)
-      queue.push(context.lookup(obj))
-    } else if (obj instanceof PDFArray) {
-      for (const item of obj.asArray()) queue.push(item)
-    } else if (obj instanceof PDFInvalidObject) {
-      for (const ref of refsIn(obj)) queue.push(ref)
-    } else if (obj instanceof PDFDict || obj instanceof PDFStream) {
-      const dict = obj instanceof PDFStream ? obj.dict : obj
-      const block = dict.lookup(PDFName.of("Metadata"))
-      if (isXmp(block)) {
-        xmp.add(block)
-        dict.delete(PDFName.of("Metadata"))
-      }
-      if (dict.lookup(PDFName.of("PieceInfo")) instanceof PDFDict) {
-        found.appData++
-        dict.delete(PDFName.of("PieceInfo"))
-      }
-      // Only text here is a date; the name could also belong to a resource.
-      if (isText(dict.lookup(PDFName.of("LastModified")))) dict.delete(PDFName.of("LastModified"))
-      for (const [, value] of dict.entries()) queue.push(value)
+  const used = usedRefs(context, [trailerInfo.Root], (dict) => {
+    const block = dict.lookup(PDFName.of("Metadata"))
+    if (isXmp(block)) {
+      xmp.add(block)
+      dict.delete(PDFName.of("Metadata"))
     }
-  }
+    if (dict.lookup(PDFName.of("PieceInfo")) instanceof PDFDict) {
+      found.appData++
+      dict.delete(PDFName.of("PieceInfo"))
+    }
+    // Only text here is a date; the name could also belong to a resource.
+    if (isText(dict.lookup(PDFName.of("LastModified")))) dict.delete(PDFName.of("LastModified"))
+  })
   found.xmp = xmp.size
 
   for (const ref of used) {
@@ -468,11 +487,7 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
     found.photos++
   }
 
-  for (const [ref, obj] of context.enumerateIndirectObjects()) {
-    if (used.has(ref)) continue
-    if (obj !== info && !xmp.has(obj) && (isXmp(obj) || isProperties(obj))) found.leftovers++
-    context.delete(ref)
-  }
+  found.leftovers = dropUnused(context, used).filter((obj) => obj !== info && !xmp.has(obj) && (isXmp(obj) || isProperties(obj))).length
   return found
 }
 

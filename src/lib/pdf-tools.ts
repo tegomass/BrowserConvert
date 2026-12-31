@@ -8,16 +8,21 @@ import {
   PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFHexString,
+  PDFInvalidObject,
   PDFName,
   PDFNumber,
   PDFOptionList,
   PDFRadioGroup,
   PDFRawStream,
   PDFRef,
+  PDFStream,
+  PDFString,
   PDFTextField,
   rgb,
   StandardFonts,
   type PDFFont,
+  type PDFObject,
   type PDFPage,
 } from "pdf-lib"
 import { parseRanges } from "./page-ranges"
@@ -284,6 +289,122 @@ export async function writeMetadata(file: File, meta: Metadata): Promise<Blob> {
   doc.setCreator(meta.creator)
   doc.setProducer(meta.producer)
   doc.setModificationDate(new Date())
+  return save(doc)
+}
+
+// ---------- delete metadata ----------
+
+export interface FoundMetadata {
+  /** Document properties under their PDF names (Title, ModDate, custom ones…), with readable values. */
+  properties: { name: string; value: string }[]
+  /** XMP blocks attached to the document, its pages or its images. */
+  xmp: number
+  /** Places where an editing app stored its own private data. */
+  appData: number
+  /** Properties and XMP blocks of earlier saves, still in the file although nothing uses them. */
+  leftovers: number
+  /** Identifier shared by all versions of the document, in hexadecimal. */
+  id?: string
+}
+
+const isText = (o: unknown) => o instanceof PDFString || o instanceof PDFHexString
+
+function propertyText(value: PDFObject | undefined) {
+  if (value instanceof PDFName) return value.decodeText()
+  if (!(value instanceof PDFString || value instanceof PDFHexString)) return value?.toString() ?? ""
+  const text = value.decodeText()
+  if (/^D:\d{4}/.test(text)) {
+    try {
+      const date = value.decodeDate()
+      if (!Number.isNaN(date.getTime())) return date.toLocaleString()
+    } catch {
+      // Not a valid date after all: show it as written.
+    }
+  }
+  return text
+}
+
+const isXmp = (o: PDFObject | undefined): o is PDFStream =>
+  o instanceof PDFStream && (o.dict.lookup(PDFName.of("Type")) === PDFName.of("Metadata") || o.dict.lookup(PDFName.of("Subtype")) === PDFName.of("XML"))
+
+const isProperties = (o: PDFObject) =>
+  o instanceof PDFDict && !o.has(PDFName.of("Type")) && ["Author", "Creator", "Producer", "CreationDate", "ModDate"].some((key) => isText(o.lookup(PDFName.of(key))))
+
+/** The references written in an object pdf-lib couldn't parse, so what it points to is kept. */
+function refsIn(o: PDFInvalidObject) {
+  const bytes = new Uint8Array(o.sizeInBytes())
+  o.copyBytesInto(bytes, 0)
+  return [...new TextDecoder("latin1").decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)].map((m) => PDFRef.of(Number(m[1]), Number(m[2])))
+}
+
+/**
+ * Removes the metadata from a loaded PDF and returns what was there.
+ * pdf-lib writes back every object it read, even unused ones, so anything the document
+ * no longer reaches is dropped too: otherwise the old values would still be in the file.
+ */
+function stripMetadata({ context }: PDFDocument): FoundMetadata {
+  const { trailerInfo } = context
+  const found: FoundMetadata = { properties: [], xmp: 0, appData: 0, leftovers: 0 }
+
+  const info = context.lookup(trailerInfo.Info)
+  if (info instanceof PDFDict) {
+    for (const [key, value] of info.entries()) {
+      const text = propertyText(context.lookup(value))
+      if (text) found.properties.push({ name: key.decodeText(), value: text })
+    }
+  }
+  const ids = context.lookup(trailerInfo.ID)
+  const id = ids instanceof PDFArray && ids.size() ? ids.lookup(0) : undefined
+  if (id instanceof PDFString || id instanceof PDFHexString) found.id = [...id.asBytes()].map((b) => b.toString(16).padStart(2, "0")).join("")
+  trailerInfo.Info = undefined
+  trailerInfo.ID = undefined
+
+  const xmp = new Set<PDFObject>()
+  const used = new Set<PDFRef>()
+  const queue: (PDFObject | undefined)[] = [trailerInfo.Root]
+  while (queue.length) {
+    const obj = queue.pop()
+    if (obj instanceof PDFRef) {
+      if (used.has(obj)) continue
+      used.add(obj)
+      queue.push(context.lookup(obj))
+    } else if (obj instanceof PDFArray) {
+      for (const item of obj.asArray()) queue.push(item)
+    } else if (obj instanceof PDFInvalidObject) {
+      for (const ref of refsIn(obj)) queue.push(ref)
+    } else if (obj instanceof PDFDict || obj instanceof PDFStream) {
+      const dict = obj instanceof PDFStream ? obj.dict : obj
+      const block = dict.lookup(PDFName.of("Metadata"))
+      if (isXmp(block)) {
+        xmp.add(block)
+        dict.delete(PDFName.of("Metadata"))
+      }
+      if (dict.lookup(PDFName.of("PieceInfo")) instanceof PDFDict) {
+        found.appData++
+        dict.delete(PDFName.of("PieceInfo"))
+      }
+      // Only text here is a date; the name could also belong to a resource.
+      if (isText(dict.lookup(PDFName.of("LastModified")))) dict.delete(PDFName.of("LastModified"))
+      for (const [, value] of dict.entries()) queue.push(value)
+    }
+  }
+  found.xmp = xmp.size
+
+  for (const [ref, obj] of context.enumerateIndirectObjects()) {
+    if (used.has(ref)) continue
+    if (obj !== info && !xmp.has(obj) && (isXmp(obj) || isProperties(obj))) found.leftovers++
+    context.delete(ref)
+  }
+  return found
+}
+
+export async function findMetadata(file: File): Promise<FoundMetadata> {
+  return stripMetadata(await loadPdf(file))
+}
+
+export async function deleteMetadata(file: File): Promise<Blob> {
+  const doc = await loadPdf(file)
+  stripMetadata(doc)
   return save(doc)
 }
 

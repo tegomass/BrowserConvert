@@ -208,6 +208,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function metadataRows(found: FoundMetadata) {
   const rows: { label: string; value: string; code?: boolean }[] = found.properties.map((p) => ({ label: PROPERTY_LABELS[p.name] ?? p.name, value: p.value }))
   if (found.xmp) rows.push({ label: "XMP metadata", value: plural(found.xmp, "hidden block", "hidden blocks") })
+  if (found.photos) rows.push({ label: "Photo details", value: `EXIF or similar in ${plural(found.photos, "photo", "photos")}` })
   if (found.appData) rows.push({ label: "App data", value: `Left by editing apps in ${plural(found.appData, "place", "places")}` })
   if (found.leftovers) rows.push({ label: "Earlier saves", value: plural(found.leftovers, "old copy of the metadata", "old copies of the metadata") })
   if (found.id) rows.push({ label: "Document ID", value: found.id, code: true })
@@ -251,7 +252,7 @@ export function DeleteMetadata({ initialFile }: { initialFile?: File }) {
               </div>
             ))}
           </dl>
-          <p className="text-sm text-muted-foreground">The pages stay the same. Comments, attachments and camera data inside photos are not removed.</p>
+          <p className="text-sm text-muted-foreground">The pages stay the same. Comments and attachments are not removed.</p>
         </div>
       )}
       <Results files={results} />

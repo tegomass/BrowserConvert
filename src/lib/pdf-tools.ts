@@ -27,6 +27,7 @@ import {
 } from "pdf-lib"
 import { parseRanges } from "./page-ranges"
 import { withoutPhotoMetadata } from "./photo-metadata"
+import { readXmp, updateXmp } from "./xmp"
 
 // Everything here uses pdf-lib, so this module is loaded only when a PDF tool is used.
 
@@ -267,15 +268,32 @@ export interface Metadata {
   producer: string
 }
 
+/** The document's own XMP block, with its content decoded (undefined when it's damaged). */
+function documentXmp({ catalog }: PDFDocument) {
+  const ref = catalog.get(name("Metadata"))
+  const stream = catalog.lookup(name("Metadata"))
+  if (!(ref instanceof PDFRef) || !(stream instanceof PDFRawStream) || !isXmp(stream)) return null
+  let bytes: Uint8Array | undefined
+  try {
+    bytes = decodePDFRawStream(stream).decode()
+  } catch {
+    // Damaged data.
+  }
+  return { ref, dict: stream.dict, bytes }
+}
+
 export async function readMetadata(file: File): Promise<Metadata> {
   const doc = await loadPdf(file)
+  // Some PDFs have a value only in the XMP. Show it, or saving would erase it unseen.
+  const bytes = documentXmp(doc)?.bytes
+  const xmp = bytes ? readXmp(bytes) : {}
   return {
-    title: doc.getTitle() ?? "",
-    author: doc.getAuthor() ?? "",
-    subject: doc.getSubject() ?? "",
-    keywords: doc.getKeywords() ?? "",
-    creator: doc.getCreator() ?? "",
-    producer: doc.getProducer() ?? "",
+    title: doc.getTitle() || xmp.title || "",
+    author: doc.getAuthor() || xmp.author || "",
+    subject: doc.getSubject() || xmp.subject || "",
+    keywords: doc.getKeywords() || xmp.keywords || "",
+    creator: doc.getCreator() || xmp.creator || "",
+    producer: doc.getProducer() || xmp.producer || "",
   }
 }
 
@@ -289,7 +307,25 @@ export async function writeMetadata(file: File, meta: Metadata): Promise<Blob> {
   doc.setKeywords(keywords.length ? [keywords.join(", ")] : [])
   doc.setCreator(meta.creator)
   doc.setProducer(meta.producer)
-  doc.setModificationDate(new Date())
+  const now = new Date()
+  doc.setModificationDate(now)
+
+  const xmp = documentXmp(doc)
+  if (xmp) {
+    const { context } = doc
+    const bytes = xmp.bytes && updateXmp(xmp.bytes, { ...meta, keywords: keywords.join(", ") }, now)
+    if (bytes) {
+      // Stored uncompressed, so other apps can read it without opening the PDF.
+      const dict = xmp.dict.clone(context)
+      dict.delete(name("Filter"))
+      dict.delete(name("DecodeParms"))
+      context.assign(xmp.ref, PDFRawStream.of(dict, bytes))
+    } else {
+      // A broken block can't be updated, and leaving it would keep the old values in the file.
+      doc.catalog.delete(name("Metadata"))
+      context.delete(xmp.ref)
+    }
+  }
   return save(doc)
 }
 

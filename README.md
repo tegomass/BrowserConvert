@@ -63,6 +63,7 @@ npm install
 npm run dev       # development server at http://localhost:5173
 npm run build     # production build in dist/
 npm run preview   # serve the production build locally
+npm test          # test the PDF tools in three browsers (first: npx playwright install chromium firefox webkit)
 ```
 
 ## Rebrand your copy

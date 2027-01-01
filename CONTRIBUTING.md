@@ -11,7 +11,7 @@ Open an [issue](../../issues/new/choose). For a bug, include your browser and ve
 1. Fork the repository and create a branch from `master`.
 2. Run `npm install`, then `npm run dev` to work on it locally.
 3. Keep the change focused on one thing.
-4. Run `npm run build` before you open a pull request: it type-checks the code and must succeed.
+4. Run `npm run build` and `npm test` before you open a pull request. The build type-checks the code, and the tests check the PDF tools in Chromium, Firefox and WebKit (Safari's engine). Both must succeed. The first time, run `npx playwright install chromium firefox webkit` to get the browsers.
 5. Open a pull request that explains what changed and why. Add a screenshot for UI changes.
 
 ## Ground rules

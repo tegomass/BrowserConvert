@@ -28,6 +28,8 @@ import {
   type PDFPage,
 } from "pdf-lib"
 import { parseRanges } from "./page-ranges"
+import { name, usedRefs } from "./pdf-objects"
+import { dropAttachments, joinDocuments, keepPages, type PageRef } from "./pdf-pages"
 import { withoutPhotoMetadata } from "./photo-metadata"
 import { readXmp, updateXmp } from "./xmp"
 
@@ -41,36 +43,6 @@ export interface OutputFile {
 export const baseName = (name: string) => name.replace(/\.pdf$/i, "") || "document"
 
 const pdfBlob = (bytes: Uint8Array) => new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" })
-
-/** The references written in an object pdf-lib couldn't parse, so what it points to is kept. */
-function refsIn(o: PDFInvalidObject) {
-  const bytes = new Uint8Array(o.sizeInBytes())
-  o.copyBytesInto(bytes, 0)
-  return [...new TextDecoder("latin1").decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)].map((m) => PDFRef.of(Number(m[1]), Number(m[2])))
-}
-
-/** Everything the document uses, starting from the given objects. `onDict` can remove entries before they are followed. */
-function usedRefs(context: PDFContext, from: (PDFObject | undefined)[], onDict?: (dict: PDFDict) => void) {
-  const used = new Set<PDFRef>()
-  const queue = [...from]
-  while (queue.length) {
-    const obj = queue.pop()
-    if (obj instanceof PDFRef) {
-      if (used.has(obj)) continue
-      used.add(obj)
-      queue.push(context.lookup(obj))
-    } else if (obj instanceof PDFArray) {
-      for (const item of obj.asArray()) queue.push(item)
-    } else if (obj instanceof PDFInvalidObject) {
-      for (const ref of refsIn(obj)) queue.push(ref)
-    } else if (obj instanceof PDFDict || obj instanceof PDFStream) {
-      const dict = obj instanceof PDFStream ? obj.dict : obj
-      onDict?.(dict)
-      for (const [, value] of dict.entries()) queue.push(value)
-    }
-  }
-  return used
-}
 
 /**
  * Drops what the document doesn't use. pdf-lib writes back every object it read or replaced, so without this
@@ -147,39 +119,19 @@ export async function pageCount(file: Blob) {
 
 // ---------- assembling pages (merge, split, organize) ----------
 
-export interface PageRef {
-  /** Index into the list of source files. */
-  source: number
-  /** 0-based page index in that file. */
-  index: number
-  /** Extra clockwise rotation in degrees (0, 90, 180, 270). */
-  rotation: number
-}
-
-/** Builds a new PDF from pages of one or more source PDFs, in the given order. */
-export async function assemble(sources: Blob[], pages: PageRef[]): Promise<Blob> {
-  const out = await PDFDocument.create()
-  const loaded = new Map<number, PDFDocument>()
-  for (const ref of pages) {
-    let src = loaded.get(ref.source)
-    if (!src) {
-      src = await loadPdf(sources[ref.source])
-      loaded.set(ref.source, src)
-    }
-    const [page] = await out.copyPages(src, [ref.index])
-    if (ref.rotation) page.setRotation(degrees((page.getRotation().angle + ref.rotation) % 360))
-    out.addPage(page)
-  }
-  return save(out)
+/** Keeps only the given pages of a PDF, in the given order. */
+export async function organize(file: Blob, pages: PageRef[]): Promise<Blob> {
+  const doc = await loadPdf(file)
+  keepPages(doc, pages)
+  return save(doc)
 }
 
 export async function merge(files: Blob[]): Promise<Blob> {
-  const pages: PageRef[] = []
-  for (const [source, file] of files.entries()) {
-    const count = await pageCount(file)
-    for (let index = 0; index < count; index++) pages.push({ source, index, rotation: 0 })
-  }
-  return assemble(files, pages)
+  const docs: PDFDocument[] = []
+  for (const file of files) docs.push(await loadPdf(file))
+  const [first, ...others] = docs
+  joinDocuments(first, others)
+  return save(first)
 }
 
 export type SplitMode = "extract" | "ranges" | "every"
@@ -187,20 +139,25 @@ export type SplitMode = "extract" | "ranges" | "every"
 export async function split(file: File, mode: SplitMode, rangeText: string): Promise<OutputFile[]> {
   const total = await pageCount(file)
   const base = baseName(file.name)
-  const toRefs = (indexes: number[]) => indexes.map((index): PageRef => ({ source: 0, index, rotation: 0 }))
+  const part = async (indexes: number[]) => {
+    const doc = await loadPdf(file)
+    keepPages(doc, indexes.map((index) => ({ index, rotation: 0 })))
+    dropAttachments(doc) // They belong to the whole document, and would go along unseen.
+    return save(doc)
+  }
   const label = (g: number[]) => (g.length === 1 ? `${g[0] + 1}` : `${g[0] + 1}-${g[g.length - 1] + 1}`)
 
   if (mode === "every") {
     const out: OutputFile[] = []
-    for (let i = 0; i < total; i++) out.push({ name: `${base}-page${i + 1}.pdf`, blob: await assemble([file], toRefs([i])) })
+    for (let i = 0; i < total; i++) out.push({ name: `${base}-page${i + 1}.pdf`, blob: await part([i]) })
     return out
   }
   const groups = parseRanges(rangeText, total)
   if (mode === "extract") {
-    return [{ name: `${base}-pages-${groups.map(label).join("_")}.pdf`, blob: await assemble([file], toRefs(groups.flat())) }]
+    return [{ name: `${base}-pages-${groups.map(label).join("_")}.pdf`, blob: await part(groups.flat()) }]
   }
   const out: OutputFile[] = []
-  for (const g of groups) out.push({ name: `${base}-pages-${label(g)}.pdf`, blob: await assemble([file], toRefs(g)) })
+  for (const g of groups) out.push({ name: `${base}-pages-${label(g)}.pdf`, blob: await part(g) })
   return out
 }
 
@@ -639,8 +596,6 @@ export interface CompressResult {
   /** The output wasn't smaller, so the original is returned. */
   unchanged: boolean
 }
-
-const name = (s: string) => PDFName.of(s)
 
 /** Undoes PNG predictors (Predictor ≥ 10), which Flate-compressed images often use. */
 function unpredictPng(data: Uint8Array, rowBytes: number, bpp: number): Uint8Array {

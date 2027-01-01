@@ -34,7 +34,7 @@ Nothing is uploaded: every file is processed on your own device.
 - Download files one by one or all at once as a ZIP.
 
 **PDF**
-- Merge, split and reorder pages.
+- Merge, split and reorder pages, keeping forms and bookmarks.
 - Compress, stamp and fill forms.
 - Edit the metadata, or delete it all: properties, XMP, EXIF in photos, app data and what earlier saves left behind.
 

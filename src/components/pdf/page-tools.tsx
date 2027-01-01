@@ -258,8 +258,8 @@ export function OrganizePdf({ initialFile }: { initialFile?: File }) {
 
   const run = () =>
     task.run(async () => {
-      const { assemble } = await lib()
-      const blob = await assemble([file], pages.map((p) => ({ source: 0, ...p })))
+      const { organize } = await lib()
+      const blob = await organize(file, pages)
       setResults([{ name: `${baseName(file.name)}-organized.pdf`, blob }])
     })
 

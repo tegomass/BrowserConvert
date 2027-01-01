@@ -1,7 +1,23 @@
 import { PDFDocument, PDFString } from "pdf-lib"
 import { describe, expect, test } from "vitest"
-import { compress, deleteMetadata, fillForm, findMetadata, merge, readForm, readMetadata, split, stamp, writeMetadata } from "@/lib/pdf-tools"
-import { cityForm, contentOf, difference, filledBefore, name, pdfFile, photo, photosPdf, savedTwice, twoIndexes, view } from "./helpers"
+import { compress, deleteMetadata, fillForm, findMetadata, loadPdf, merge, readForm, readMetadata, split, stamp, writeMetadata } from "@/lib/pdf-tools"
+import {
+  cityForm,
+  contentOf,
+  difference,
+  filledBefore,
+  imagesIn,
+  name,
+  pdfFile,
+  photo,
+  photosPdf,
+  pixels,
+  protectedPdf,
+  savedTwice,
+  twoIndexes,
+  view,
+  withProfile,
+} from "./helpers"
 
 const NOTHING = { properties: [], xmp: 0, photos: 0, appData: 0, leftovers: 0, oldContent: 0 }
 const RICH_TEXT = 1 << 25
@@ -13,6 +29,17 @@ async function cityField(file: Blob) {
   const field = (await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false })).getForm().getTextField("city")
   return { value: field.getText(), formatted: field.acroField.dict.has(name("RV")) }
 }
+
+describe("opening a PDF", () => {
+  test("says when it's password-protected", async () => {
+    const files = [await protectedPdf(), await protectedPdf({ unreadable: true }), twoIndexes("table", "/Encrypt 5 0 R"), twoIndexes("stream", "/Encrypt 5 0 R")]
+    for (const file of files) await expect(loadPdf(file)).rejects.toThrow("This PDF is password-protected")
+  })
+
+  test("says when it isn't a PDF", async () => {
+    await expect(loadPdf(new Blob(["Just some text"]))).rejects.toThrow("This file isn't a readable PDF")
+  })
+})
 
 describe("values of earlier saves", () => {
   const tools: Record<string, (file: File) => Promise<Blob>> = {
@@ -151,6 +178,14 @@ describe("formatted copy of a form value", () => {
 })
 
 describe("Compress", () => {
+  test("keeps the colours of photos with a colour profile, which PDF readers ignore", async () => {
+    const plain = await photo()
+    const result = await compress(await photosPdf([withProfile(plain)]), { quality: 0.9, maxSide: null })
+    expect(result.images).toBe(1)
+    const [image] = await imagesIn(result.blob)
+    expect(difference(await pixels(plain), await pixels(image))).toBeLessThan(6)
+  })
+
   test("keeps photos upright, whichever way the camera was held", async () => {
     const file = await photosPdf(await Promise.all([undefined, 1, 2, 3, 4, 5, 6, 7, 8].map(photo)))
     const result = await compress(file, { quality: 0.7, maxSide: 400 })

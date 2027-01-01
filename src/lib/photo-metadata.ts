@@ -13,11 +13,11 @@ function join(parts: Uint8Array[]) {
 }
 
 /** Comments and application segments are metadata, except the few a decoder uses to get the colours right. */
-function isJpegMetadata(marker: number, data: Uint8Array, body: number) {
+function isJpegMetadata(marker: number, data: Uint8Array, body: number, keepProfile: boolean) {
   if (marker === 0xfe) return true
   if (marker < 0xe0 || marker > 0xef) return false
   if (marker === 0xe0) return !startsWith(data, body, "JFIF\0")
-  if (marker === 0xe2) return !startsWith(data, body, "ICC_PROFILE\0")
+  if (marker === 0xe2) return !keepProfile || !startsWith(data, body, "ICC_PROFILE\0")
   if (marker === 0xee) return !startsWith(data, body, "Adobe")
   return true
 }
@@ -33,7 +33,7 @@ function endOfScan(data: Uint8Array, from: number) {
   return data.length
 }
 
-function cleanJpeg(data: Uint8Array): Uint8Array | null {
+function cleanJpeg(data: Uint8Array, keepProfile: boolean): Uint8Array | null {
   const parts = [data.subarray(0, 2)]
   let removed = false
   let at = 2
@@ -46,7 +46,7 @@ function cleanJpeg(data: Uint8Array): Uint8Array | null {
     if (marker === 0xd9) break
     const end = at + 2 + ((data[at + 2] << 8) | data[at + 3])
     if (end < at + 4 || end > data.length) break
-    if (isJpegMetadata(marker, data, at + 4)) {
+    if (isJpegMetadata(marker, data, at + 4, keepProfile)) {
       removed = true
       at = end
       continue
@@ -87,10 +87,11 @@ function cleanJpeg2000(data: Uint8Array): Uint8Array | null {
 /**
  * Returns a JPEG or JPEG 2000 file without its EXIF, GPS, XMP, IPTC, comments and embedded previews,
  * or null when it has none. The encoder's name inside JPEG 2000 picture data is left in.
+ * The colour profile of a JPEG stays, unless `keepProfile` is false.
  */
-export function withoutPhotoMetadata(data: Uint8Array): Uint8Array | null {
+export function withoutPhotoMetadata(data: Uint8Array, { keepProfile = true } = {}): Uint8Array | null {
   if (startsWith(data, 4, "jP  ")) return cleanJpeg2000(data)
   // Some files have stray bytes before the picture; readers skip them.
   const start = data.indexOf(0xff)
-  return start !== -1 && data[start + 1] === 0xd8 ? cleanJpeg(data.subarray(start)) : null
+  return start !== -1 && data[start + 1] === 0xd8 ? cleanJpeg(data.subarray(start), keepProfile) : null
 }

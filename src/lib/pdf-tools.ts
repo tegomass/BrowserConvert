@@ -2,10 +2,10 @@ import {
   AcroTextFlags,
   decodePDFRawStream,
   degrees,
-  EncryptedPDFError,
   PDFArray,
   PDFBool,
   PDFCheckBox,
+  PDFContext,
   PDFDict,
   PDFDocument,
   PDFDropdown,
@@ -23,7 +23,6 @@ import {
   PDFTextField,
   rgb,
   StandardFonts,
-  type PDFContext,
   type PDFFont,
   type PDFObject,
   type PDFPage,
@@ -92,8 +91,8 @@ async function save(doc: PDFDocument) {
   return pdfBlob(await doc.save({ useObjectStreams: true }))
 }
 
-/** The trailer that the end of the file points to: it says where the properties and the ID of the document are. */
-function mainTrailer(bytes: Uint8Array, context: PDFContext) {
+/** The trailer that the end of the file points to: it says where the properties and the ID are, and if the file is encrypted. */
+function mainTrailer(bytes: Uint8Array) {
   const text = (from: number, to?: number) => new TextDecoder("latin1").decode(bytes.subarray(from, to))
   const start = [...text(Math.max(0, bytes.length - 2048)).matchAll(/startxref\s+(\d+)/g)].at(-1)
   if (!start) return
@@ -107,7 +106,7 @@ function mainTrailer(bytes: Uint8Array, context: PDFContext) {
     at += word.length
   } else return
   try {
-    const trailer = PDFObjectParser.forBytes(bytes.subarray(at), context).parseObject()
+    const trailer = PDFObjectParser.forBytes(bytes.subarray(at), PDFContext.create()).parseObject()
     return trailer instanceof PDFStream ? trailer.dict : trailer instanceof PDFDict ? trailer : undefined
   } catch {
     return // Damaged: go on with what pdf-lib found.
@@ -118,24 +117,27 @@ function mainTrailer(bytes: Uint8Array, context: PDFContext) {
  * Some files have a second index of their objects, for older PDF readers or to show the first page sooner.
  * pdf-lib then forgets the trailer it had read, and saving would lose the document's properties.
  */
-function restoreTrailer(bytes: Uint8Array, { context }: PDFDocument) {
-  const { trailerInfo } = context
-  if (trailerInfo.Info && trailerInfo.ID) return
-  const trailer = mainTrailer(bytes, context)
+function restoreTrailer({ context: { trailerInfo } }: PDFDocument, trailer: PDFDict | undefined) {
   trailerInfo.Info ??= trailer?.get(name("Info"))
   trailerInfo.ID ??= trailer?.get(name("ID"))
 }
 
+const PROTECTED = "This PDF is password-protected"
+
 export async function loadPdf(file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())
+  const trailer = mainTrailer(bytes)
+  // Checked before loading: pdf-lib can fail on encrypted content before it notices the encryption.
+  if (trailer?.has(name("Encrypt"))) throw new Error(PROTECTED)
+  let doc: PDFDocument
   try {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false })
-    restoreTrailer(bytes, doc)
-    return doc
-  } catch (e) {
-    if (e instanceof EncryptedPDFError) throw new Error("This PDF is password-protected")
+    doc = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true })
+  } catch {
     throw new Error("This file isn't a readable PDF")
   }
+  if (doc.isEncrypted) throw new Error(PROTECTED)
+  restoreTrailer(doc, trailer)
+  return doc
 }
 
 export async function pageCount(file: Blob) {
@@ -703,8 +705,9 @@ async function imageCanvas(stream: PDFRawStream): Promise<HTMLCanvasElement | nu
   const canvas = document.createElement("canvas")
 
   if (fs.length === 1 && fs[0] === "DCTDecode") {
-    // Browsers turn a photo by its EXIF rotation, but PDF readers ignore it: drop the EXIF so the photo keeps its place on the page.
-    const jpeg = withoutPhotoMetadata(stream.contents) ?? stream.contents
+    // Browsers turn a photo by its EXIF rotation and convert its colours by its profile, but PDF readers ignore both:
+    // drop them, so the photo keeps its place on the page and its colours.
+    const jpeg = withoutPhotoMetadata(stream.contents, { keepProfile: false }) ?? stream.contents
     const bitmap = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }))
     canvas.width = bitmap.width
     canvas.height = bitmap.height

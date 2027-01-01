@@ -122,7 +122,8 @@ function restoreTrailer({ context: { trailerInfo } }: PDFDocument, trailer: PDFD
   trailerInfo.ID ??= trailer?.get(name("ID"))
 }
 
-const PROTECTED = "This PDF is password-protected"
+// Many of these files open without a password and only restrict changes, so the message doesn't mention one.
+const PROTECTED = "This PDF is protected, so it can't be edited here"
 
 export async function loadPdf(file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())

@@ -31,9 +31,9 @@ async function cityField(file: Blob) {
 }
 
 describe("opening a PDF", () => {
-  test("says when it's password-protected", async () => {
+  test("says when it's protected", async () => {
     const files = [await protectedPdf(), await protectedPdf({ unreadable: true }), twoIndexes("table", "/Encrypt 5 0 R"), twoIndexes("stream", "/Encrypt 5 0 R")]
-    for (const file of files) await expect(loadPdf(file)).rejects.toThrow("This PDF is password-protected")
+    for (const file of files) await expect(loadPdf(file)).rejects.toThrow("This PDF is protected, so it can't be edited here")
   })
 
   test("says when it isn't a PDF", async () => {

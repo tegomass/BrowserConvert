@@ -1,4 +1,4 @@
-import { PDFDocument, PDFHexString, PDFName, PDFString, type PDFContext } from "pdf-lib"
+import { PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, type PDFContext } from "pdf-lib"
 import { openPdf, renderPage } from "@/lib/pdf"
 
 export const name = (s: string) => PDFName.of(s)
@@ -120,14 +120,14 @@ export async function savedTwice() {
  * A PDF with two indexes of its objects, laid out like Adobe's "fast web view" files. Only the first one, which
  * the end of the file points to, says where the properties are.
  */
-export function twoIndexes(kind: "table" | "stream") {
+export function twoIndexes(kind: "table" | "stream", extra = "") {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >>",
     "<< /Title (My title) /Author (Ann) /Company (My company) /CreationDate (D:20200102030405Z) >>",
   ]
-  const details = `/Size 7 /Root 1 0 R /Info 4 0 R /ID [<00112233> <00112233>]`
+  const details = `/Size 7 /Root 1 0 R /Info 4 0 R /ID [<00112233> <00112233>] ${extra}`
   const header = "%PDF-1.5\n"
   const build = (offsets: number[]) => {
     let index: string
@@ -171,6 +171,68 @@ export async function photo(orientation?: number) {
   const maker = "SECRETCAM\0"
   const exif = `Exif\0\0MM\0*\0\0\0\x08\0\x02\x01\x0f\0\x02\0\0\0${String.fromCharCode(maker.length)}\0\0\0\x26\x01\x12\0\x03\0\0\0\x01\0${String.fromCharCode(orientation)}\0\0\0\0\0\0${maker}`
   return new Uint8Array([...jpeg.subarray(0, 2), 0xff, 0xe1, 0, exif.length + 2, ...toBytes(exif), ...jpeg.subarray(2)])
+}
+
+/** The same photo with a colour profile that makes it look much lighter in apps that apply it. */
+export function withProfile(jpeg: Uint8Array) {
+  const u32 = (...values: number[]) => values.map((n) => String.fromCharCode((n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255)).join("")
+  const xyz = (...values: number[]) => `XYZ \0\0\0\0${u32(...values.map((v) => Math.round(v * 65536)))}`
+  const linear = `curv${u32(0, 0)}`
+  const text = "Test\0"
+  const tags = {
+    desc: `desc${u32(0, text.length)}${text}${"\0".repeat(78)}`,
+    cprt: `text${u32(0)}${text}`,
+    wtpt: xyz(0.9642, 1, 0.8249),
+    rXYZ: xyz(0.4361, 0.2225, 0.0139),
+    gXYZ: xyz(0.3851, 0.7169, 0.0971),
+    bXYZ: xyz(0.1431, 0.0606, 0.7141),
+    rTRC: linear,
+    gTRC: linear,
+    bTRC: linear,
+  }
+  const names = Object.keys(tags)
+  let index = u32(names.length)
+  let data = ""
+  for (const [tag, value] of Object.entries(tags)) {
+    index += tag + u32(128 + 4 + names.length * 12 + data.length, value.length)
+    data += value.padEnd(Math.ceil(value.length / 4) * 4, "\0")
+  }
+  const size = 128 + index.length + data.length
+  const header = `${u32(size, 0, 0x02100000)}mntrRGB XYZ ${u32(0x07e90001, 0x00010000, 0)}acsp${u32(0, 0, 0, 0, 0, 0, 0)}${u32(0xf6d6, 0x10000, 0xd32d)}`.padEnd(128, "\0")
+  const segment = `ICC_PROFILE\0\x01\x01${header}${index}${data}`
+  const length = segment.length + 2
+  return new Uint8Array([...jpeg.subarray(0, 2), 0xff, 0xe2, length >> 8, length & 255, ...toBytes(segment), ...jpeg.subarray(2)])
+}
+
+/** The pixels of a JPEG as the browser decodes it. */
+export async function pixels(jpeg: Uint8Array) {
+  const bitmap = await createImageBitmap(new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }))
+  const canvas = document.createElement("canvas")
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const ctx = canvas.getContext("2d")!
+  ctx.drawImage(bitmap, 0, 0)
+  return ctx.getImageData(0, 0, canvas.width, canvas.height)
+}
+
+/** The image files stored in a PDF. */
+export async function imagesIn(file: Blob) {
+  const { context } = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false })
+  return context
+    .enumerateIndirectObjects()
+    .map(([, object]) => object)
+    .filter((object): object is PDFRawStream => object instanceof PDFRawStream && object.dict.lookup(name("Subtype")) === name("Image"))
+    .map((image) => image.contents)
+}
+
+/** A PDF marked as encrypted. With `unreadable`, it also has compressed objects that make no sense without the password. */
+export async function protectedPdf({ unreadable = false } = {}) {
+  const doc = await PDFDocument.create({ updateMetadata: false })
+  const { context } = doc
+  doc.addPage([200, 100])
+  context.trailerInfo.Encrypt = context.register(context.obj({ Filter: "Standard", V: 2, R: 3, Length: 128, P: -4 }))
+  if (unreadable) context.register(context.stream("\x8f\x13(\xc2<</\x07\xee", { Type: "ObjStm", N: 5, First: 9 }))
+  return pdfFile((await doc.save({ useObjectStreams: unreadable })) as Uint8Array<ArrayBuffer>)
 }
 
 /** One page per photo, each stored as it is, without pdf-lib reading it. */

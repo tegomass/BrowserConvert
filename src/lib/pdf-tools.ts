@@ -13,6 +13,7 @@ import {
   PDFInvalidObject,
   PDFName,
   PDFNumber,
+  PDFObjectParser,
   PDFOptionList,
   PDFRadioGroup,
   PDFRawStream,
@@ -75,10 +76,13 @@ function usedRefs(context: PDFContext, from: (PDFObject | undefined)[], onDict?:
 /**
  * Drops what the document doesn't use. pdf-lib writes back every object it read or replaced, so without this
  * the values of earlier saves, and those an edit has just replaced, would still be in the file.
+ * The same goes for the formatted copy of a form value, which pdf-lib leaves behind when the value changes.
  */
 function dropUnused({ context }: PDFDocument) {
   const { Root, Info, ID } = context.trailerInfo
-  const used = usedRefs(context, [Root, Info, ID])
+  const used = usedRefs(context, [Root, Info, ID], (dict) => {
+    if (hasOldFormattedText(dict)) dict.delete(name("RV"))
+  })
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
 
@@ -88,10 +92,46 @@ async function save(doc: PDFDocument) {
   return pdfBlob(await doc.save({ useObjectStreams: true }))
 }
 
+/** The trailer that the end of the file points to: it says where the properties and the ID of the document are. */
+function mainTrailer(bytes: Uint8Array, context: PDFContext) {
+  const text = (from: number, to?: number) => new TextDecoder("latin1").decode(bytes.subarray(from, to))
+  const start = [...text(Math.max(0, bytes.length - 2048)).matchAll(/startxref\s+(\d+)/g)].at(-1)
+  if (!start) return
+  let at = Number(start[1])
+  const index = text(at, at + 40)
+  const stream = /^\s*\d+\s+\d+\s+obj/.exec(index)
+  if (stream) at += stream[0].length
+  else if (/^\s*xref/.test(index)) {
+    const word = [...new TextEncoder().encode("trailer")]
+    while (at < bytes.length && !word.every((c, i) => bytes[at + i] === c)) at++
+    at += word.length
+  } else return
+  try {
+    const trailer = PDFObjectParser.forBytes(bytes.subarray(at), context).parseObject()
+    return trailer instanceof PDFStream ? trailer.dict : trailer instanceof PDFDict ? trailer : undefined
+  } catch {
+    return // Damaged: go on with what pdf-lib found.
+  }
+}
+
+/**
+ * Some files have a second index of their objects, for older PDF readers or to show the first page sooner.
+ * pdf-lib then forgets the trailer it had read, and saving would lose the document's properties.
+ */
+function restoreTrailer(bytes: Uint8Array, { context }: PDFDocument) {
+  const { trailerInfo } = context
+  if (trailerInfo.Info && trailerInfo.ID) return
+  const trailer = mainTrailer(bytes, context)
+  trailerInfo.Info ??= trailer?.get(name("Info"))
+  trailerInfo.ID ??= trailer?.get(name("ID"))
+}
+
 export async function loadPdf(file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   try {
-    return await PDFDocument.load(bytes, { updateMetadata: false })
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+    restoreTrailer(bytes, doc)
+    return doc
   } catch (e) {
     if (e instanceof EncryptedPDFError) throw new Error("This PDF is password-protected")
     throw new Error("This file isn't a readable PDF")
@@ -507,10 +547,7 @@ function stripMetadata({ context }: PDFDocument): FoundMetadata {
     }
     // Only text here is a date; the name could also belong to a resource.
     if (isText(dict.lookup(PDFName.of("LastModified")))) dict.delete(PDFName.of("LastModified"))
-    if (hasOldFormattedText(dict)) {
-      found.oldContent++
-      dict.delete(name("RV"))
-    }
+    if (hasOldFormattedText(dict)) found.oldContent++
   })
   found.xmp = xmp.size
 
@@ -565,10 +602,8 @@ export async function fillForm(file: File, values: Record<string, FieldValue>, f
   for (const [name, value] of Object.entries(values)) {
     const f = form.getFieldMaybe(name)
     if (!f || f.isReadOnly()) continue
-    if (f instanceof PDFTextField) {
-      f.setText(String(value) || undefined)
-      f.acroField.dict.delete(PDFName.of("RV")) // A formatted copy of the previous text, which setText leaves behind.
-    } else if (f instanceof PDFCheckBox) (value ? f.check() : f.uncheck())
+    if (f instanceof PDFTextField) f.setText(String(value) || undefined)
+    else if (f instanceof PDFCheckBox) (value ? f.check() : f.uncheck())
     else if (f instanceof PDFDropdown) (value ? f.select(String(value)) : f.clear())
     else if (f instanceof PDFRadioGroup) (value ? f.select(String(value)) : f.clear())
     else if (f instanceof PDFOptionList) (Array.isArray(value) && value.length ? f.select(value) : f.clear())
